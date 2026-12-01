@@ -652,7 +652,7 @@ function snapshot(room) {
   const lootBreak = room.lootUntil === null ? null : lootState(room);
   const lane = room.boss?.special;
   for (const p of room.players) {
-    const { targetedBolts, shots, jigongShots, jigongWindCasts, bricks, ingots } = p.combat.effects();
+    const { targetedBolts, shots, jigongShots, jigongWindCasts, bricks, ingots, mazuWaves } = p.combat.effects();
     for (const { x, y, angle, basePower } of targetedBolts) bolts.push({ x, y, r: 5, angle, ...(basePower !== null ? { ingot: true } : {}) });
     for (const s of shots) if (s.lag <= 0) effects.push({ x: s.x, y: s.y, kind: s.fire ? "fire-ring" : "ring", r: 10, angle: s.angle });
     for (const { x, y, index, r, angle, age, evolved, returning } of jigongShots) effects.push({
@@ -663,6 +663,7 @@ function snapshot(room) {
     for (const cast of jigongWindCasts) for (const { x, y } of cast.eyes) {
       effects.push({ x, y, kind: "eye", r: R.jigongWindRadius, startedAt: cast.startedAt });
     }
+    for (const { kind, x, y, r, startedAt, evolved } of mazuWaves) effects.push({ kind, x, y, r, startedAt, evolved });
     if (available(p)) for (let i = 0; i < p.wheels; i++) {
       effects.push({ ...R.wheelPoint(p, i),
         r: R.wheelHitRadius * (p.evolved[1] ? R.wheelEvolutionScale : 1), kind: p.evolved[1] ? "fire-wheel" : "wheel" });
@@ -684,6 +685,7 @@ function snapshot(room) {
       attack: p.attack, defense: p.defense, speed: p.speed, gear: p.gear, skillLevels: p.skillLevels,
       evolved: p.evolved, skillTome: p.skillTome, relics: p.relics, qi: p.qi, ringTimer: p.ringTimer, wheelTimer: p.wheelTimer, brickTimer: p.brickTimer,
       jigong: p.jigong.map(({ cooldown, timer }) => ({ cooldown, timer })),
+      ...(p.mazu ? { mazu: p.mazu.map(({ cooldown, timer }) => ({ cooldown, timer })) } : {}),
       revive: p.revive / reviveSeconds, protected: room.time < p.safeUntil, tome: p.skillTome,
       moving: Boolean(p.dx || p.dy), facing: p.facing, attackFacing: p.attackFacing,
       attacking: p.attackUntil > room.time, attackAge: room.time - p.attackAt

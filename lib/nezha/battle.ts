@@ -33,7 +33,7 @@ export async function battleTicket(accountId: string) {
   });
   if (!party) throw new GameError(409, "請先組隊，並確認雙方都已準備。");
   const roster = [party.leader, party.guest].map(p => ({
-    id: p.id, name: p.nickname, character: p.selectedCharacter === "jigong" ? "jigong" : "nezha"
+    id: p.id, name: p.nickname, character: p.selectedCharacter === "jigong" || p.selectedCharacter === "mazu" ? p.selectedCharacter : "nezha"
   }));
   const payload = Buffer.from(JSON.stringify({ party: party.id, player: accountId, roster, expires: Date.now() + 60_000 })).toString("base64url");
   const mac = createHmac("sha256", connection.secret).update("nezha-battle:" + payload).digest("base64url");

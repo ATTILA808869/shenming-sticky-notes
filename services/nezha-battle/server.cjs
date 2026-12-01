@@ -20,8 +20,11 @@ function playerView(base, p) {
     else if (visible(item)) nearbyLoot.push(item);
   }
   return { ...base, enemies: base.enemies.filter(e => e.guardian || visible(e)),
-    bolts: base.bolts.filter(visible), loot: [...nearbyLoot.slice(-280), ...relics], effects: base.effects.filter(visible),
-    sparks: base.sparks.filter(s => s.kind === "bomb" || visible(s)), reward: pendingReward(p) };
+    bolts: base.bolts.filter(visible), loot: [...nearbyLoot.slice(-280), ...relics],
+    effects: base.effects.filter(item => item.kind === "mazu-wave"
+      ? Math.abs(item.x - p.x) <= 880 + item.r && Math.abs(item.y - p.y) <= 820 + item.r : visible(item)),
+    sparks: base.sparks.filter(s => s.kind === "bomb" || visible(s) ||
+      (s.kind === "mazu-strike" && visible({ x: s.fromX, y: s.fromY }))), reward: pendingReward(p) };
 }
 
 function verifyTicket(secret, ticket, now = Date.now()) {
@@ -35,7 +38,7 @@ function verifyTicket(secret, ticket, now = Date.now()) {
     if (!/^[a-z0-9]{20,40}$/.test(item.party) || !Array.isArray(item.roster) || item.roster.length !== 2 ||
       !Number.isSafeInteger(item.expires) || item.expires <= now || item.expires > now + 120_000 ||
       item.roster.some(p => !/^[a-z0-9]{20,40}$/.test(p.id) || typeof p.name !== "string" || p.name.length > 32 ||
-        !["nezha", "jigong"].includes(p.character)) ||
+        !["nezha", "jigong", "mazu"].includes(p.character)) ||
       item.roster[0].id === item.roster[1].id || !item.roster.some(p => p.id === item.player)) return null;
     return item;
   } catch { return null; }

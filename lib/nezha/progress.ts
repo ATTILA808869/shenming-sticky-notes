@@ -15,11 +15,13 @@ export async function getGameProfile(accountId: string) {
   const towerStartUnlocked = Boolean(account.towerStartUnlockedAt || rankedTowerClear);
   const jigongEarned = Boolean(account.jigongUnlockedAt || rankedTowerClear);
   const jigongUnlocked = jigongEarned || Boolean(account.jigongGrantedAt);
-  return { jigongUnlocked, jigongEarned, towerStartUnlocked, character: jigongUnlocked && account.selectedCharacter === "jigong" ? "jigong" : "nezha" };
+  const character = account.selectedCharacter === "mazu" ? "mazu"
+    : jigongUnlocked && account.selectedCharacter === "jigong" ? "jigong" : "nezha";
+  return { jigongUnlocked, jigongEarned, towerStartUnlocked, character };
 }
 
 export async function selectGameCharacter(accountId: string, value: unknown) {
-  if (value !== "nezha" && value !== "jigong") throw new GameError(400, "無法辨識這個角色。");
+  if (value !== "nezha" && value !== "jigong" && value !== "mazu") throw new GameError(400, "無法辨識這個角色。");
   const updated = await prisma.nezhaAccount.updateMany({
     where: { id: accountId, suspendedAt: null, ...(value === "jigong" ? {
       OR: [{ jigongUnlockedAt: { not: null } }, { jigongGrantedAt: { not: null } }, { score: { cleared: { gte: 1 } } }]

@@ -54,10 +54,13 @@ const card = document.querySelector('#card');
 const pause = document.querySelector('#pause');
 const heroSheet = new Image();
 const heroSheetUrl = '/games/nezha/nezha-sheet.png';
-let heroSheetFailed = false;
 const jigongSheet=new Image();
-const jigongSheetUrl='/games/nezha/jigong-attack-sheet.png';
-let jigongSheetFailed=false;
+const mazuSheet=new Image();
+const characterArt={
+  nezha:{sheet:heroSheet,url:heroSheetUrl},
+  jigong:{sheet:jigongSheet,url:'/games/nezha/jigong-attack-sheet.png'},
+  mazu:{sheet:mazuSheet,url:'/games/nezha/mazu-sheet.webp'}
+};
 const heroCellSize = 724;
 const heroWorldSize=78;
 let spriteDensity=0,spriteRasterKey='',spriteLeft,spriteTop;
@@ -67,20 +70,22 @@ const heroPoses = {
   fly:{column:1,anchorX:313,anchorY:659},
   attack:{column:2,anchorX:387,anchorY:663}
 };
-const characterNames={nezha:'三太子',jigong:'濟公禪師'};
+const characterNames={nezha:'三太子',jigong:'濟公禪師',mazu:'媽祖'};
 const jigongFrame={anchorX:485,anchorY:675};
-const characterSheet=id=>id==='jigong'?jigongSheet:heroSheet;
-function loadJigongSheet(){if(!jigongSheet.getAttribute('src'))jigongSheet.src=jigongSheetUrl;}
-for(const asset of [heroSheet,jigongSheet])asset.addEventListener('load',()=>{
-  spriteRasterKey='';
-  for(const portrait of card.querySelectorAll('.portrait'))drawHeroPortrait(portrait);
-  refreshLobbyPlay();requestFrame();
-});
-heroSheet.addEventListener('error',()=>{
-  heroSheetFailed=true;
-  refreshLobbyPlay();
-});
-jigongSheet.addEventListener('error',()=>{jigongSheetFailed=true;refreshLobbyPlay();});
+const artFor=id=>Object.hasOwn(characterArt,id)?characterArt[id]:characterArt.nezha;
+const characterSheet=id=>artFor(id).sheet;
+function loadCharacterSheet(id){
+  const {sheet,url}=artFor(id);
+  if(!sheet.getAttribute('src'))sheet.src=url;
+}
+for(const asset of Object.values(characterArt)){
+  asset.sheet.addEventListener('load',()=>{
+    asset.failed=false;spriteRasterKey='';
+    for(const portrait of card.querySelectorAll('.portrait'))drawHeroPortrait(portrait);
+    refreshLobbyPlay();requestFrame();
+  });
+  asset.sheet.addEventListener('error',()=>{asset.failed=true;refreshLobbyPlay();});
+}
 const keys = new Set();
 const rounds = NezhaRules.storyDuration;
 const bossXPNoticeTime = 1.2;
@@ -89,7 +94,7 @@ const rewardInterval = 6;
 const mapWidth = 2880;
 const mapHeight = 2160;
 const {wheelOrbitRadius,wheelHitRadius,wheelEvolutionScale,wheelKnockbackCooldown,
-  bossStages,normalSkillLimit,baseStats,miniTypes,rangedAttacks,patterns,jigongSpecs,skillNames,
+  bossStages,normalSkillLimit,baseStats,miniTypes,rangedAttacks,patterns,
   ringExplosionLife,wheelCooldown,jigongWindRadius,
   attackGainPerLevel,defenseGainPerLevel,milestoneLevels,milestoneStatFactor}=NezhaRules;
 const {radius:pickupRadius,bombKillLimit,bombFlashTime,magnetFlightTime,magnetPulseTime,maxMagnetFlights}=NezhaRules.loot;
@@ -124,8 +129,6 @@ function resize(){
   const density=Math.min(4,window.devicePixelRatio||1);
   if(spriteDensity!==density){
     spriteDensity=density;
-    const pixels=Math.max(1,Math.round(playerSprite.clientWidth*density));
-    playerSprite.width=playerSprite.height=pixels;
     spriteRasterKey='';spriteLeft=spriteTop=undefined;
     requestFrame();
   }
@@ -181,7 +184,7 @@ function createHeroPortrait(character=player.character){
   preview.setAttribute('role','img');
   preview.dataset.character=character;
   preview.setAttribute('aria-label',characterNames[character]);
-  if(character==='jigong')loadJigongSheet();
+  loadCharacterSheet(character);
   drawHeroPortrait(preview);
   return preview;
 }
@@ -458,7 +461,7 @@ function chooseSkill(index,resume=()=>setMode('play')){
       if(NezhaRules.learnSkill(player,index,pattern,key))resume();
     }]));
   }
-  if(index===0&&player.character!=='jigong'){
+  if(index===0&&player.character==='nezha'){
     panel('選擇乾坤圈型態','選定後，本局會沿用這個發射型態。',patterns.map((name,i)=>[name,()=>chooseRoute(i)]));
   }else chooseRoute(0);
 }
@@ -535,7 +538,7 @@ const lobbyViews=[
 function refreshLobbyPlay(){
   const button=card.querySelector('#lobby-play');
   if(!button)return;
-  const failed=profile.character==='jigong'?jigongSheetFailed:heroSheetFailed;
+  const failed=artFor(profile.character).failed;
   button.disabled=!runInProgress&&(startingRun||selectingCharacter||!failed&&!characterSheet(profile.character).naturalWidth);
   button.textContent=runInProgress?'繼續遊戲':startingRun?'確認角色中…':selectingCharacter?'套用角色中…':failed?'重試載入角色':button.disabled?'角色載入中…':socialState.party?'開始單人守廟埕':'開始守廟埕';
   const tower=card.querySelector('#lobby-tower-start');
@@ -545,13 +548,13 @@ function refreshLobbyPlay(){
   }
 }
 function retryCharacterImage(character){
-  if(character==='jigong'){jigongSheetFailed=false;jigongSheet.src=jigongSheetUrl+'?retry='+Date.now();}
-  else{heroSheetFailed=false;heroSheet.src=heroSheetUrl+'?retry='+Date.now();}
+  const asset=artFor(character);
+  asset.failed=false;asset.sheet.src=asset.url+'?retry='+Date.now();
   refreshLobbyPlay();
 }
 function updateGameProfile(next){
   profile=next;
-  if(profile.character==='jigong')loadJigongSheet();
+  loadCharacterSheet(profile.character);
   refreshLobbyPlay();characterRefresh?.();
 }
 function updateLobbyAccount({nickname,profile:next}){
@@ -621,7 +624,7 @@ function showLobby(){
   const play=document.createElement('button');play.id='lobby-play';play.type='button';
   play.onclick=event=>{
     if(runInProgress)setMode('play');
-    else if(profile.character==='jigong'?jigongSheetFailed:heroSheetFailed)retryCharacterImage(profile.character);
+    else if(artFor(profile.character).failed)retryCharacterImage(profile.character);
     else if(characterSheet(profile.character).naturalWidth)void start(event);
   };
   const tower=document.createElement('button');tower.id='lobby-tower-start';tower.type='button';
@@ -690,7 +693,7 @@ function mountLobbyCharacter(container,signal){
       art.append(portrait);
       const info=document.createElement('div'),title=document.createElement('h3'),detail=document.createElement('p');
       title.textContent=locked?'？？？':name;
-      detail.textContent=locked?'進入無限塔第 1 層後解鎖':id==='jigong'?jigongSpecs.map(spec=>spec.name).join('・'):skillNames.join('・');
+      detail.textContent=locked?'進入無限塔第 1 層後解鎖':NezhaRules.activeSkills({character:id}).join('・');
       info.append(title,detail);
       if(selected){
         const label=document.createElement('p');label.className='run-status';label.textContent=runInProgress?'下一局出戰':'目前出戰';info.append(label);
@@ -1468,17 +1471,18 @@ function pixel(target,color,x,y,w,h){
   target.fillRect(x,y,w,h);
 }
 function spriteFrame(character,pose){
+  if(character==='mazu')return {sheet:mazuSheet,column:Number.isInteger(pose)?pose:0,...NezhaRules.mazuSprite};
   if(character==='jigong')return {sheet:jigongSheet,cellWidth:840,column:Number.isInteger(pose)?pose:0,...jigongFrame};
   return {sheet:heroSheet,cellWidth:heroCellSize,...heroPoses[pose]};
 }
 function drawHero(target,pose,x,y,size,facing,character){
-  const {sheet,cellWidth,column,anchorX,anchorY}=spriteFrame(character,pose);
-  const scale=size/heroCellSize;
+  const {sheet,cellWidth,cellHeight=heroCellSize,column,anchorX,anchorY}=spriteFrame(character,pose);
+  const scale=size/cellHeight;
   target.save();
   target.translate(Math.round(x),Math.round(y));
-  if(facing>0)target.scale(-1,1);
+  if(facing>0&&character!=='mazu')target.scale(-1,1);
   target.imageSmoothingEnabled=false;
-  target.drawImage(sheet,column*cellWidth,0,cellWidth,heroCellSize,-anchorX*scale,-anchorY*scale,cellWidth*scale,size);
+  target.drawImage(sheet,column*cellWidth,0,cellWidth,cellHeight,-anchorX*scale,-anchorY*scale,cellWidth*scale,size);
   target.restore();
 }
 function drawHeroPortrait(canvas){
@@ -1490,22 +1494,27 @@ function drawHeroPortrait(canvas){
   canvas.dataset.loaded='';
 }
 function drawPlayerSprite(pose,x,y,facing){
-  const {sheet,cellWidth,column,anchorX,anchorY}=spriteFrame(player.character,pose);
-  const mirrored=facing>0;
+  const {sheet,cellWidth,cellHeight=heroCellSize,column,anchorX,anchorY}=spriteFrame(player.character,pose);
+  const mirrored=facing>0&&player.character!=='mazu';
   const size=Math.max(1,Math.round(heroWorldSize*viewZoom*spriteDensity));
-  const spriteWidth=Math.round(size*cellWidth/heroCellSize);
+  const spriteWidth=Math.round(size*cellWidth/cellHeight);
   const key=column+':'+size+':'+Number(mirrored)+':'+player.character;
   if(key!==spriteRasterKey){
     spriteRasterKey=key;
+    if(playerSprite.width!==spriteWidth||playerSprite.height!==size){
+      playerSprite.width=spriteWidth;playerSprite.height=size;
+    }
+    playerSprite.style.width=spriteWidth/spriteDensity+'px';
+    playerSprite.style.height=size/spriteDensity+'px';
     spriteCtx.setTransform(1,0,0,1,0,0);
     spriteCtx.clearRect(0,0,playerSprite.width,playerSprite.height);
     spriteCtx.imageSmoothingEnabled=false;
     if(mirrored)spriteCtx.setTransform(-1,0,0,1,spriteWidth,0);
-    spriteCtx.drawImage(sheet,column*cellWidth,0,cellWidth,heroCellSize,0,0,spriteWidth,size);
+    spriteCtx.drawImage(sheet,column*cellWidth,0,cellWidth,cellHeight,0,0,spriteWidth,size);
   }
   // Align both the sprite and its anchor to physical pixels, even at fractional zoom.
   const left=Math.round((x-view.x)*viewZoom*spriteDensity)-Math.round((mirrored?cellWidth-anchorX:anchorX)*spriteWidth/cellWidth);
-  const top=Math.round((y-view.y)*viewZoom*spriteDensity)-Math.round(anchorY*size/heroCellSize);
+  const top=Math.round((y-view.y)*viewZoom*spriteDensity)-Math.round(anchorY*size/cellHeight);
   if(left!==spriteLeft||top!==spriteTop){
     spriteLeft=left;spriteTop=top;
     playerSprite.style.transform='translate('+left/spriteDensity+'px,'+top/spriteDensity+'px)';
@@ -1553,7 +1562,7 @@ function drawPlayerHealth(){
   if(hp>0)pixel(ctx,fill,x+2,y+2,Math.max(2,Math.round((w-4)*hp)),h-4);
 }
 function draw(){
-  const {jigongWindCasts,jigongShots,ingots,targetedBolts,shots,bricks}=skillCombat.effects();
+  const {jigongWindCasts,jigongShots,ingots,targetedBolts,shots,bricks,mazuWaves}=skillCombat.effects();
   // Keep the display camera separate from the combat viewport.
   view.width=width/viewZoom;view.height=height/viewZoom;
   centerCamera(view,view.width,view.height);
@@ -1561,6 +1570,7 @@ function draw(){
   const visible=(item,margin)=>NezhaWorldArt.visibleIn(view,item,margin);
   background();
   if(jigongWindCasts.length)drawJigongWindEyes(jigongWindCasts);
+  for(const wave of mazuWaves)if(visible(wave,wave.r+32))combatArt.mazuEffect(wave,elapsed);
   for(const mark of warnings){
     if(!visible(mark,mark.r+40))continue;
     const charge=clamp(1-mark.life/mark.duration,0,1);
@@ -1589,19 +1599,25 @@ function draw(){
   drawMagnetPull();
   for(const shot of enemyShots)if(visible(shot,65))drawEnemyShot(shot);
   const {x,y}=player;
+  if(player.character==='mazu')for(let i=0;i<2;i++)if(player.skillLevels[i]){
+    combatArt.mazuFollower(NezhaRules.mazuFollower(player,i,mapWidth,mapHeight),elapsed);
+  }
   if(NezhaRules.relicShield(player))NezhaWorldArt.relicShield(ctx,x,y);
   pixel(ctx,'#18292e88',Math.round(x)-12,Math.round(y)+3,24,7);
   const flying=player.moving&&mode==='play';
   const attacking=player.attackUntil>elapsed;
   if(characterSheet(player.character).naturalWidth){
     const attackTime=elapsed-player.attackAt;
-    const pose=player.character==='jigong'?(attacking?(attackTime<.100?0:attackTime<.185?1:2):0):attacking?'attack':flying?'fly':'idle';
+    const pose=player.character==='mazu'?NezhaRules.mazuPose(attacking,attackTime,player.attackFacing)
+      :player.character==='jigong'?(attacking?(attackTime<.100?0:attackTime<.185?1:2):0):attacking?'attack':flying?'fly':'idle';
     const hover=attacking?0:Math.round(Math.sin(elapsed*(flying?15:5))*(flying?3:1));
     drawPlayerSprite(pose,x,y+7+hover,attacking?player.attackFacing:player.facing);
   }
   for(const spark of sparks){
-    if(!visible(spark,Math.max(100,(spark.r??0)+34)))continue;
+    const beamStartsInView=spark.kind==='mazu-strike'&&visible({x:spark.fromX,y:spark.fromY},30);
+    if(!beamStartsInView&&!visible(spark,Math.max(100,(spark.r??0)+34)))continue;
     if(spark.kind==='boss-area')combatArt.bossImpact(spark);
+    else if(spark.kind==='mazu-strike'||spark.kind==='mazu-burst')combatArt.mazuEffect(spark,elapsed);
     else if(spark.kind==='boss-dash')combatArt.dashTrail(spark);
     else if(spark.kind==='relic-pickup')NezhaWorldArt.relicPickup(ctx,spark);
     else if(spark.kind?.startsWith('relic-'))NezhaWorldArt.relicEffect(ctx,spark);

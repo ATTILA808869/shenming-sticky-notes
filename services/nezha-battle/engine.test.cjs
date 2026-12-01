@@ -194,6 +194,117 @@ test("mini reward provides only four gears; solo rules still enforce health and 
   assert.equal(R.levelCost(50, true), R.levelCost(80, true));
 });
 
+test("Mazu learns the two permanent guardians and uses the existing tome to unlock her wave", () => {
+  const p = R.createCharacter("mazu");
+  assert.deepEqual(R.activeSkills(p), ["千里眼", "順風耳", "千滔駭浪"]);
+  assert.equal(R.learnSkill(p, 0, 0, "damage"), true);
+  assert.equal(R.learnSkill(p, 1, 0, "cooldown"), true);
+  assert.equal(R.learnSkill(p, 2, 0, "range"), false);
+  assert.equal(R.grantRelic(p, "tome"), true);
+  assert.equal(R.learnSkill(p, 2, 0, "range"), true);
+  assert.deepEqual([p.rings, p.wheels, p.bricks], [0, 0, 0]);
+  Object.assign(p, { x: 600, y: 790 });
+  assert.deepEqual(R.mazuFollower(p, 0, 2880, 2160), { x: 546, y: 778, index: 0 });
+  assert.deepEqual(R.mazuFollower(p, 1, 2880, 2160), { x: 654, y: 778, index: 1 });
+  p.x += 310;
+  assert.equal(R.mazuFollower(p, 0, 2880, 2160).x, 856);
+  p.mazu[0].timer = 1;
+  R.grantRelic(p, "hourglass");
+  assert.equal(p.mazu[0].timer, .7);
+});
+
+test("Mazu guardians hit the right targets and her outward wave hits each enemy only once", () => {
+  const Combat = require("../../lib/nezha/assets/battle-combat.js");
+  const p = Object.assign(R.createCharacter("mazu"), { x: 600, y: 600, facing: 1 });
+  p.qi.timer = 99;
+  const fx = [], enemies = [
+    { x: 430, y: 580, r: 14, hp: 1000 },
+    { x: 720, y: 600, r: 14, hp: 1000, mini: true },
+    { x: 758, y: 638, r: 14, hp: 1000 },
+    { x: 600, y: 875, r: 14, hp: 1000 }
+  ];
+  const combat = Combat.create(R, () => .30);
+  for (let i = 0; i < 2; i++) R.learnSkill(p, i, 0, "damage");
+  combat.frame(p, 0, 2880, 2160, null, fx);
+  combat.updateSkills(.05, enemies);
+  assert.deepEqual(enemies.map(e => e.hp), [960, 945, 945, 1000]);
+  assert.deepEqual(fx.filter(s => s.kind).map(s => s.kind), ["mazu-strike", "mazu-burst"]);
+  R.grantRelic(p, "tome");
+  R.learnSkill(p, 2, 0, "damage");
+  for (let step = 1; step <= 15; step++) {
+    combat.frame(p, step*.05, 2880, 2160, null, fx);
+    combat.updateSkills(.05, enemies);
+  }
+  assert.deepEqual(enemies.map(e => e.hp), [888, 873, 873, 1000]);
+  assert.equal(enemies[1].x, 720);
+  assert.ok(enemies[0].x < 430);
+  assert.equal(combat.effects().mazuWaves.length, 0);
+});
+
+test("Mazu uses count, damage and cooldown for her guardians and needs their corresponding rank-10 evolution gear", () => {
+  const p = R.createCharacter("mazu");
+  p.skillTome = true;
+  for (let i = 0; i < 3; i++) assert.equal(R.learnSkill(p, i, 0, "damage"), true);
+  assert.deepEqual([0, 1, 2].map(i => R.skillRoutes(p, i).map(route => route.key)),
+    [["damage", "count", "cooldown"], ["damage", "count", "cooldown"], ["damage", "range", "cooldown"]]);
+  for (const i of [0, 1]) {
+    const count = R.skillRoutes(p, i).find(route => route.key === "count");
+    while (count.available()) count.apply();
+    assert.equal(p.mazu[i].count, 6);
+  }
+  p.skillLevels = [10, 9, 10];
+  R.gearChoices(p)[0].apply();
+  assert.deepEqual(p.evolved, [true, false, false]);
+  R.gearChoices(p)[2].apply();
+  assert.deepEqual(p.evolved, [true, false, false]);
+  R.levelChoices(p, () => 0).find(choice => choice.label.startsWith("順風耳 Lv.10")).apply();
+  assert.deepEqual(p.evolved, [true, true, false]);
+  R.gearChoices(p)[1].apply();
+  assert.deepEqual([0, 1, 2].map(i => R.activeName(p, i)), ["天眼神光", "震天神爆", "鎮海天潮"]);
+});
+
+test("Mazu evolutions add distinct lasers, blast remote points and extend wave reach and push", () => {
+  const Combat = require("../../lib/nezha/assets/battle-combat.js");
+  const p = Object.assign(R.createCharacter("mazu"), { x: 600, y: 600, facing: 1, skillTome: true });
+  p.qi.timer = 99;
+  const fx = [];
+  const combat = Combat.create(R, () => .999);
+  const enemy = (x, y) => ({ x, y, r: 12, hp: 1000 });
+  const enemies = [enemy(600, 560), enemy(600, 660), enemy(860, 600), enemy(2000, 1900), enemy(2250, 1900), enemy(2500, 1900)];
+  for (let i = 0; i < 3; i++) R.learnSkill(p, i, 0, "damage");
+  p.skillLevels = [10, 10, 10]; p.gear = [0, 1, 1, 1]; R.applyEvolutions(p);
+  combat.frame(p, 0, 2880, 2160, null, fx);
+  combat.updateSkills(.05, enemies);
+  assert.deepEqual(enemies.map(e => e.hp), [950, 950, 1000, 945, 945, 945]);
+  assert.equal(fx.filter(s => s.kind === "mazu-strike" && s.evolved).length, 2);
+  assert.deepEqual(fx.filter(s => s.kind === "mazu-burst").map(s => [s.x,s.evolved]), [[2500,true],[2250,true],[2000,true]]);
+  assert.ok(fx.some(s => s.kind === "mazu-burst" && Math.abs(s.r - 82 * 1.35) < 1e-9));
+  assert.equal(combat.effects().mazuWaves[0].r, 287.5);
+  for (let f = 1; f <= 14; f++) {
+    combat.frame(p, f*.05, 2880, 2160, null, fx);
+    combat.updateSkills(.05, enemies);
+  }
+  assert.equal(enemies[2].hp, 928);
+  assert.equal(enemies[2].x, 932);
+});
+
+test("co-op round snapshots preserve Mazu skills on floor change and expose shared wave effects", () => {
+  const room = createRoom([{...team[0], character: "mazu"}, team[1]], 0, () => .99);
+  connect(room, "leader", 0);connect(room, "guest", 0);
+  const [p] = room.players;
+  for (const i of [0, 2]) R.learnSkill(p, i, 0, "damage");
+  room.floor = 1; room.lootUntil = 0;
+  step(room);
+  assert.equal(room.floor, 2);
+  assert.deepEqual(p.skillLevels, [1, 0, 1]);
+  assert.equal(snapshot(room).players[0].mazu[2].cooldown, 6);
+  room.graceUntil = 0; room.floorKills = R.towerObjective(2).goal;
+  step(room);
+  Object.assign(p, { x: room.boss.x, y: room.boss.y + 155 });
+  step(room);
+  assert.ok(snapshot(room).effects.some(effect => effect.kind === "mazu-wave" && effect.r === 230));
+});
+
 test("sword and armor raise their per-pick bonuses at each independent fifteen-rank threshold", () => {
   const p = R.createCharacter("nezha");
   for (const [rank, sword, armor] of [[1, 4, 9], [14, 4, 9], [15, 6, 14], [29, 6, 14], [30, 8, 19], [45, 10, 24]]) {

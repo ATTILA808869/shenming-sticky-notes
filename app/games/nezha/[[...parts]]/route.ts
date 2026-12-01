@@ -50,6 +50,8 @@ const assetTypes = {
   "skill-fx-water.png": "image/png",
   "skill-fx-slipper.png": "image/png",
   "skill-fx-items.png": "image/png",
+  "skill-fx-qianliyan.png": "image/png",
+  "skill-fx-shunfenger.png": "image/png",
   "skill-icon-qiankun.png": "image/png",
   "skill-icon-fan.png": "image/png",
   "skill-icon-gourd.png": "image/png",
@@ -70,7 +72,8 @@ const assetTypes = {
   "battle-ui.css": "text/css; charset=utf-8",
   "nezha.webp": "image/webp",
   "nezha-sheet.png": "image/png",
-  "jigong-attack-sheet.png": "image/png"
+  "jigong-attack-sheet.png": "image/png",
+  "mazu-sheet.webp": "image/webp"
 };
 
 const readAsset = (name: string) => readFile(resolve(process.cwd(), "lib", "nezha", "assets", name));
@@ -207,6 +210,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       case "nezha.webp":
       case "nezha-sheet.png":
       case "jigong-attack-sheet.png":
+      case "mazu-sheet.webp":
       case "social.js":
       case "lobby-billboard.js":
       case "battle.js":
@@ -220,6 +224,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       case "skill-fx-water.png":
       case "skill-fx-slipper.png":
       case "skill-fx-items.png":
+      case "skill-fx-qianliyan.png":
+      case "skill-fx-shunfenger.png":
       case "skill-icon-qiankun.png":
       case "skill-icon-fan.png":
       case "skill-icon-gourd.png":
