@@ -4,6 +4,7 @@ export const maxCardUploadBytes = 3 * 1024 * 1024;
 // Leave space for base64 and form metadata under the Server Actions body limit.
 const maxStoredBytes = 600_000;
 const maxCardEdge = 1024;
+const maxCardPreviewEdge = 256;
 const allowedFormats = ["png", "jpeg", "webp"];
 const cardData = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 
@@ -15,6 +16,13 @@ export function decodeCardImage(value: string) {
 
 function openImage(data: Buffer) {
   return sharp(data, { limitInputPixels: 16_000_000, failOn: "warning" });
+}
+
+export function createCardPreview(data: Buffer) {
+  return openImage(data).rotate().toColourspace("srgb")
+    .resize(maxCardPreviewEdge, maxCardPreviewEdge, { fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82, alphaQuality: 100 })
+    .toBuffer();
 }
 
 export async function validateStoredCardImage(value: string) {

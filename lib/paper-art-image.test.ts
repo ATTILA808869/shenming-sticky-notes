@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
-import { decodeCardImage, prepareCardImage, validateStoredCardImage } from "./paper-art-image";
+import { createCardPreview, decodeCardImage, prepareCardImage, validateStoredCardImage } from "./paper-art-image";
 
 const width = 40;
 const height = 40;
@@ -51,4 +51,22 @@ test("rejects non-images and declared formats that do not match the image", asyn
   const input = await createPng(() => [255, 255, 255, 255]);
   assert.equal(await validateStoredCardImage("data:image/jpeg;base64," + input.toString("base64")), false);
   assert.equal(await validateStoredCardImage("data:image/png;base64,a"), false);
+});
+
+test("public previews reduce the longest edge, preserve transparency and do not enlarge small cards", async () => {
+  const icon = await sharp({ create: { width: 384, height: 256, channels: 4, background: "#de693c" } }).png().toBuffer();
+  const full = await sharp({ create: { width: 768, height: 512, channels: 4, background: "#00000000" } })
+    .composite([{ input: icon, gravity: "center" }]).png().toBuffer();
+  const preview = await createCardPreview(full);
+  const meta = await sharp(preview).metadata();
+  assert.equal(meta.format, "webp");
+  assert.equal(meta.width, 256);
+  assert.equal(meta.height, 171);
+  assert.equal(meta.hasAlpha, true);
+
+  const { data, info } = await sharp(preview).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  assert.equal(data[3], 0);
+  assert.equal(data[(Math.floor(info.height / 2) * info.width + Math.floor(info.width / 2)) * 4 + 3], 255);
+  const small = await createCardPreview(await createPng(() => [200, 60, 20, 255]));
+  assert.equal((await sharp(small).metadata()).width, width);
 });
