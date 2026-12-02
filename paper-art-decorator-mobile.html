@@ -7,6 +7,14 @@ fieldset{margin:12px 0;border:1px solid #80624b;border-radius:10px}label{display
 #card-filters{display:flex;flex-wrap:wrap;margin-bottom:8px}
 #card-filters button{font-size:14px;padding:6px 9px}
 #card-filters [aria-pressed=true]{background:#ead1ab;color:#20191a;border-color:#ead1ab}
+#card-search,#card-page{color-scheme:dark;height:36px;border:1px solid #9c7955;border-radius:6px;background:#2b2224;color:inherit;font:inherit}
+#card-search{box-sizing:border-box;width:100%;padding:0 10px;margin:0 0 8px}
+#card-search::placeholder{color:#c7b9aa;opacity:1}
+#card-results{font-size:13px;color:#ead1ab;margin:8px 0 4px}
+#card-pagination{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px}
+#card-pagination button{display:grid;place-items:center;width:36px;height:36px;padding:0;margin:0;font-size:21px}
+#card-status{margin:8px 0 0}
+#card-status:empty{display:none}
 [id=workspace]>p{margin:6px 0}
 [hidden]{display:none!important}
 body>a{color:#ead1ab}
@@ -36,8 +44,16 @@ body>a{color:#ead1ab}
 <label>拍照 <input id="camera" type="file" accept="image/*" capture="environment"></label>
 <div class="hint" id="status" role="status">自備圖片僅在此裝置使用，不會上傳到官網。</div></fieldset>
 <fieldset id="official-cards" hidden><legend>選用神明便利貼圖卡</legend>
+<input type="search" id="card-search" aria-label="搜尋圖卡名稱" placeholder="搜尋圖卡名稱" maxlength="100" disabled>
 <div id="card-filters" role="group" aria-label="圖卡分類"></div>
-<div id="card-list"></div><p id="card-status" role="status">載入中…</p></fieldset>
+<p id="card-results" role="status" hidden></p>
+<div id="card-list"></div>
+<nav id="card-pagination" aria-label="官方圖卡分頁" hidden>
+  <button id="card-prev" type="button" aria-label="圖卡上一頁" title="上一頁">&#x2039;</button>
+  <select id="card-page" aria-label="跳至圖卡頁碼"></select>
+  <button id="card-next" type="button" aria-label="圖卡下一頁" title="下一頁">&#x203a;</button>
+</nav>
+<p id="card-status" role="status">載入中…</p></fieldset>
 <p id="catalog-status" role="status" hidden></p></aside>
 <div id="workspace"><p>按住素材拖曳，點空白取消選取。手機可雙指縮放。</p><canvas aria-label="3D 裝飾預覽"></canvas><div id="views"><button>斜視</button><button>正面</button><button>側面</button><button>俯視</button><button>放大</button><button>縮小</button></div>
 <fieldset id="edit" disabled><legend>調整裝飾</legend>
@@ -240,10 +256,21 @@ async function placePicture(url,name,model,items){
 
 function showOfficialCards(cards,canPlace){
  const cardStatus=el('card-status'),list=el('card-list'),filters=el('card-filters');
+ const search=el('card-search'),results=el('card-results'),pager=el('card-pagination');
+ const pagePick=el('card-page'),prev=el('card-prev'),next=el('card-next');
  const categories=[['','全部'],['text','文字卡'],['deity','神明圖卡'],['blessing','祝壽祈福圖卡']];
- function render(category){
-   const matching=category?cards.filter(card=>card.category===category):cards;
-   list.replaceChildren(...matching.map(card=>{
+ const normalize=value=>value.normalize('NFKC').toLowerCase().trim();
+ const indexed=cards.map(card=>({...card,searchName:normalize(card.name)}));
+ const pageSize=20;
+ let category='',page=1;
+ function render(){
+   const terms=normalize(search.value).split(/\s+/).filter(Boolean);
+   const matching=indexed.filter(card=>(!category||card.category===category)&&terms.every(term=>card.searchName.includes(term)));
+   const pages=Math.max(1,Math.ceil(matching.length/pageSize));
+   page=Math.max(1,Math.min(page,pages));
+   const offset=(page-1)*pageSize;
+   const shown=matching.slice(offset,offset+pageSize);
+   list.replaceChildren(...shown.map(card=>{
      const button=document.createElement('button');
      const image=new Image();
      image.src=card.image;image.alt='';image.loading='lazy';
@@ -265,16 +292,36 @@ function showOfficialCards(cards,canPlace){
      };
      return button;
    }));
-   cardStatus.textContent=matching.length?'':category?'這個分類尚無圖卡。':'目前尚無可試搭的圖卡。';
+   list.scrollTop=0;
+   results.hidden=false;
+   results.textContent=shown.length?`第 ${page} / ${pages} 頁 · ${offset+1}–${offset+shown.length} 張，共 ${matching.length} 張`:'共 0 張';
+   pager.hidden=pages<2;
+   if(pagePick.options.length!==pages){
+     pagePick.replaceChildren(...Array.from({length:pages},(_,i)=>new Option(`第 ${i+1} 頁`,String(i+1))));
+   }
+   pagePick.value=String(page);
+   prev.disabled=page===1;next.disabled=page===pages;
+   cardStatus.textContent=shown.length?'':terms.length?'找不到符合名稱的圖卡。':category?'這個分類尚無圖卡。':'目前尚無可試搭的圖卡。';
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.dataset.category===category));
  }
  filters.replaceChildren(...categories.map(([id,name])=>{
    const button=document.createElement('button');
    button.type='button';button.dataset.category=id;button.textContent=name;
-   button.onclick=()=>render(id);
+   button.onclick=()=>{if(category!==id){category=id;page=1;render()}};
    return button;
  }));
- render('');
+ search.disabled=false;
+ let searchValue=search.value;
+ function applySearch(){
+   if(searchValue===search.value)return;
+   searchValue=search.value;page=1;render();
+ }
+ search.oninput=event=>{if(!event.isComposing)applySearch()};
+ search.addEventListener('compositionend',applySearch);
+ prev.onclick=()=>{page--;render()};
+ next.onclick=()=>{page++;render()};
+ pagePick.onchange=()=>{page=Number(pagePick.value);render()};
+ render();
 }
 
 async function loadOfficialCatalog(){
