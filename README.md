@@ -109,7 +109,7 @@ NEXT_PUBLIC_SITE_URL=https://你的網域
 
 ## 圖片上傳說明
 
-目前後台圖片上傳會儲存在 `public/uploads`，適合本機開發與初版展示。Vercel 的檔案系統不適合保存使用者上傳圖片，正式上線時建議改接：
+官網後台會將上傳圖片編碼成資料網址，與內容一起儲存在資料庫。若要獨立儲存大量圖片，可改接：
 
 - Vercel Blob
 - Cloudinary
@@ -118,12 +118,25 @@ NEXT_PUBLIC_SITE_URL=https://你的網域
 
 商品圖片也可以直接貼外部圖片網址，多張圖片用逗號分隔。
 
+## 官網後台登入
+
+在 GitHub 建立 OAuth App，首頁設為正式站網址，回呼網址設為 `https://shenming-sticky-notes.vercel.app/admin/auth/callback`。在部署環境設定 `SITE_ADMIN_ORIGIN`（正式站網址）、`SITE_ADMIN_GITHUB_CLIENT_ID`、`SITE_ADMIN_GITHUB_CLIENT_SECRET` 和 `SITE_ADMIN_GITHUB_USER_ID`（唯一允許管理網站的 GitHub 數字帳號 ID，不是暱稱）。上述變數都只需設定在伺服器，不得放入公開程式碼。
+
+未設定 GitHub 登入前，官網後台與編輯功能皆不開放。訪客功能及遊戲 GM 後台登入不受影響。
+
+## 金紙紙藝 3D 試搭
+
+- 訪客入口：`/paper-art`。內建三層金紙蛋糕與一桶金兩款胚體。公開圖卡與自備圖片都能調整位置、大小和角度，並下載搭配圖；訪客自備圖片只在瀏覽器內處理，不會存到官網。
+- 管理入口：登入官網後台 `/admin` 後，選擇「紙藝商品與圖卡」。不需要紙藝專用密碼或遊戲 GM 帳號。
+- 圖卡支援 PNG、JPG、WebP，原檔上限 3 MB。選圖後會嘗試移除單色或近單色背景並顯示預覽。已有透明度或背景難以判斷時會保留原圖；也可手動選擇保留原圖。
+- 圖卡儲存在既有資料庫，不寫入部署主機的檔案。勾選「顯示於前台試搭頁」後才公開，取消勾選並儲存即可下架。
+
 ## 專案結構
 
 ```text
 app/
   admin/                 後台 CMS
-  api/upload/            圖片上傳 API
+  admin/upload/          官網後台圖片上傳 API
   blog/                  網誌列表與單篇文章
   cart/                  購物車
   categories/            商品分類

@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
+import { siteAdminAuthorized } from "@/lib/site-admin";
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (request.headers.get("sec-fetch-site") === "cross-site"
+    || (origin && (!URL.canParse(origin) || new URL(origin).host !== host))) {
+    return NextResponse.json({ error: "請從官網後台上傳圖片。" }, { status: 403 });
+  }
+  if (!await siteAdminAuthorized()) {
+    return NextResponse.json({ error: "官網後台登入已逾時，請重新登入。" }, { status: 401 });
+  }
   const formData = await request.formData();
   const file = formData.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Missing file" }, { status: 400 });

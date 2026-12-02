@@ -2,6 +2,11 @@ import { deleteCategory, deletePost, saveCategory, savePost, updateSiteContent }
 import { prisma } from "@/lib/prisma";
 import { ImageField } from "@/components/ImageField";
 import { demoCategories, demoContents, demoPosts } from "@/lib/demo-data";
+import { paperArtPrefix } from "@/lib/paper-art";
+import { requireSiteAdmin } from "@/lib/site-admin";
+import { AdminHeader } from "./AdminHeader";
+
+export const metadata = { robots: { index: false, follow: false } };
 
 function Field({ name, label, defaultValue = "", type = "text" }: { name: string; label: string; defaultValue?: string | number | null; type?: string }) {
   return (
@@ -22,19 +27,16 @@ function TextArea({ name, label, defaultValue = "" }: { name: string; label: str
 }
 
 export default async function AdminPage() {
+  await requireSiteAdmin();
   const [contents, categories, posts] = await Promise.all([
-    prisma.siteContent.findMany({ orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
+    prisma.siteContent.findMany({ where: { NOT: { key: { startsWith: paperArtPrefix } } }, orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
     prisma.category.findMany({ orderBy: { createdAt: "asc" } }).catch(() => demoCategories),
     prisma.post.findMany({ orderBy: { updatedAt: "desc" } }).catch(() => demoPosts)
   ]);
 
   return (
     <main className="container py-10">
-      <div className="mb-8">
-        <p className="text-sm font-black text-temple-red">CMS Admin</p>
-        <h1 className="mt-2 text-4xl font-black">神明便利貼形象網站後台</h1>
-        <p className="mt-3 text-neutral-600">管理首頁內容、關於我們、聯絡資訊、商品類別與文章布告。</p>
-      </div>
+      <div className="mb-6"><AdminHeader section="site" /></div>
 
       <div className="grid gap-8">
         <section className="temple-card p-6">

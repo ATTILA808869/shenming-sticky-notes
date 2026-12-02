@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/format";
+import { paperArtPrefix } from "@/lib/paper-art";
+import { requireSiteAdmin } from "@/lib/site-admin";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
 const int = (formData: FormData, key: string) => Number.parseInt(text(formData, key) || "0", 10);
@@ -14,7 +16,9 @@ const maybeInt = (formData: FormData, key: string) => {
 };
 
 export async function updateSiteContent(formData: FormData) {
+  await requireSiteAdmin();
   const key = text(formData, "key");
+  if (key.startsWith(paperArtPrefix)) throw new Error("Invalid site content key");
   await prisma.siteContent.upsert({
     where: { key },
     update: {
@@ -38,6 +42,7 @@ export async function updateSiteContent(formData: FormData) {
 }
 
 export async function saveCategory(formData: FormData) {
+  await requireSiteAdmin();
   const id = text(formData, "id");
   const name = text(formData, "name");
   const data = {
@@ -54,11 +59,13 @@ export async function saveCategory(formData: FormData) {
 }
 
 export async function deleteCategory(formData: FormData) {
+  await requireSiteAdmin();
   await prisma.category.delete({ where: { id: text(formData, "id") } });
   revalidatePath("/", "layout");
 }
 
 export async function savePost(formData: FormData) {
+  await requireSiteAdmin();
   const id = text(formData, "id");
   const title = text(formData, "title");
   const data = {
@@ -76,12 +83,14 @@ export async function savePost(formData: FormData) {
 }
 
 export async function deletePost(formData: FormData) {
+  await requireSiteAdmin();
   await prisma.post.delete({ where: { id: text(formData, "id") } });
   revalidatePath("/blog");
   revalidatePath("/admin");
 }
 
 export async function saveProduct(formData: FormData) {
+  await requireSiteAdmin();
   const id = text(formData, "id");
   const name = text(formData, "name");
   const data = {
@@ -103,11 +112,13 @@ export async function saveProduct(formData: FormData) {
 }
 
 export async function deleteProduct(formData: FormData) {
+  await requireSiteAdmin();
   await prisma.product.delete({ where: { id: text(formData, "id") } });
   revalidatePath("/", "layout");
 }
 
 export async function updateOrderStatus(formData: FormData) {
+  await requireSiteAdmin();
   await prisma.order.update({
     where: { id: text(formData, "id") },
     data: { status: text(formData, "status") }
