@@ -16,6 +16,8 @@ fieldset{margin:12px 0;border:1px solid #80624b;border-radius:10px}label{display
 #card-pagination button{display:grid;place-items:center;width:36px;height:36px;padding:0;margin:0;font-size:21px}
 #card-status{margin:8px 0 0}
 #card-status:empty{display:none}
+#export-status{margin:6px 0;color:#ead1ab;font-size:14px}
+#export-status:empty{display:none}
 [id=workspace]>p{margin:6px 0}
 [hidden]{display:none!important}
 body>a{color:#ead1ab}
@@ -32,7 +34,7 @@ body>a{color:#ead1ab}
   #workspace{display:contents}
   #workspace>p,canvas,#views{order:1}
   #asset-panel{order:2}
-  #edit,#save{order:3}
+  #edit,#save,#export-status{order:3}
   fieldset{min-inline-size:0}
   #card-list button{width:93px}
   canvas{height:44svh;margin:8px 0}
@@ -361,11 +363,39 @@ async function loadOfficialCatalog(){
 }
 if(isOfficial)loadOfficialCatalog();
 el('upload').onchange=el('camera').onchange=addPictures;
-if(!isOfficial)el('save').onclick=()=>{
- draw(false);
- const output=document.createElement('canvas');output.width=canvas.width;output.height=canvas.height;
- const c=output.getContext('2d');c.fillStyle='#33272a';c.fillRect(0,0,output.width,output.height);c.drawImage(canvas,0,0);draw();
- const link=document.createElement('a');link.download='paper-art-preview.png';link.href=output.toDataURL('image/png');link.click();
-};
+const save=el('save'),exportStatus=document.createElement('p');
+exportStatus.id='export-status';
+exportStatus.setAttribute('role','status');
+save.after(exportStatus);
+save.disabled=true;
+if(isOfficial){
+ const watermark=new Image();
+ watermark.src='/images/paper-art-watermark.png';
+ watermark.decode().then(()=>{
+   save.disabled=false;
+   save.onclick=()=>{
+     exportStatus.textContent='';
+     try{
+       draw(false);
+       const output=document.createElement('canvas');
+       const w=output.width=canvas.width,h=output.height=canvas.height;
+       const ctx=output.getContext('2d');
+       ctx.fillStyle='#33272a';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0);
+       const scale=Math.min(w*.63/watermark.naturalWidth,h*.46/watermark.naturalHeight);
+       const markWidth=watermark.naturalWidth*scale,markHeight=watermark.naturalHeight*scale;
+       ctx.globalAlpha=.35;
+       ctx.drawImage(watermark,(w-markWidth)/2,(h-markHeight)/2,markWidth,markHeight);
+       const link=document.createElement('a');
+       link.download='paper-art-preview.png';link.href=output.toDataURL('image/png');link.click();
+     }catch{
+       exportStatus.textContent='無法下載示意圖，請重新整理後再試。';
+     }finally{
+       draw();
+     }
+   };
+ }).catch(()=>{exportStatus.textContent='浮水印載入失敗，請重新整理後再試。'});
+}else{
+ exportStatus.textContent='請從官網試搭頁下載附浮水印的示意圖。';
+}
 new ResizeObserver(schedule).observe(canvas);sync();
 </script></html>
