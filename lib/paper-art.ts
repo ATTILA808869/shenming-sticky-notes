@@ -1,16 +1,18 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { paperArtCardCategories } from "@/lib/paper-art-card";
 
 export const paperArtPrefix = "paper-art:";
 export const paperArtModels = ["三層金紙蛋糕", "一桶金"] as const;
 export const paperArtDefaultIds = ["paper-art:default-cake", "paper-art:default-gold"] as const;
+export const paperArtCardCategory = z.enum(paperArtCardCategories);
 
 export const paperArtEntry = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("product"),
     model: z.union([z.literal(0), z.literal(1)])
   }),
-  z.object({ kind: z.literal("card") })
+  z.object({ kind: z.literal("card"), category: paperArtCardCategory.optional() })
 ]);
 
 export function isCardImage(value: string) {
@@ -33,18 +35,21 @@ export async function getPaperArtEntries(publishedOnly: boolean) {
     where: {
       key: { startsWith: paperArtPrefix }
     },
+    select: { key: true, title: true, subtitle: true, body: true },
     orderBy: [{ title: "asc" }, { key: "asc" }]
   });
 
   const entries = rows.flatMap(row => {
     const entry = parsePaperArtEntry(row.body);
-    if (!entry || (entry.kind === "card" && !isCardImage(row.imageUrl ?? ""))) return [];
+    if (!entry) return [];
     return [{
       ...entry,
       id: row.key,
       name: row.title,
       published: row.subtitle === "published",
-      image: row.imageUrl ?? ""
+      image: entry.kind === "card"
+        ? (publishedOnly ? "/api/paper-art/cards/" : "/admin/paper-art/cards/") + encodeURIComponent(row.key)
+        : ""
     }];
   });
   for (const model of [0, 1] as const) {

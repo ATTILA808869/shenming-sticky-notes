@@ -2,10 +2,12 @@
 
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { isCardImage, paperArtDefaultIds, paperArtEntry, paperArtPrefix } from "@/lib/paper-art";
+import { isCardImage, paperArtCardCategory, paperArtDefaultIds, paperArtEntry, paperArtPrefix, parsePaperArtEntry } from "@/lib/paper-art";
 import { validateStoredCardImage } from "@/lib/paper-art-image";
-import { requireSiteAdmin } from "@/lib/site-admin";
+import { maxPaperArtReclassify } from "@/lib/paper-art-card";
+import { requireSiteAdmin, siteAdminAuthorized } from "@/lib/site-admin";
 
 const path = "/admin/paper-art";
 
@@ -18,16 +20,21 @@ export async function savePaperArt(form: FormData) {
   const kind = read("kind");
   const model = read("model");
   const image = read("image");
-  const entry = paperArtEntry.safeParse({ kind, model: model === "0" || model === "1" ? Number(model) : undefined });
+  const entry = paperArtEntry.safeParse({
+    kind, model: model === "0" || model === "1" ? Number(model) : undefined, category: read("category") || undefined
+  });
   const isDefault = paperArtDefaultIds.some(defaultId => defaultId === id);
   if (!entry.success || !name || name.length > 100 || (id && !id.startsWith(paperArtPrefix))
-    || (isDefault && kind !== "product")) {
+    || (isDefault && kind !== "product") || (!id && entry.data.kind === "card" && !entry.data.category)) {
     redirect(path + "?status=invalid");
   }
 
-  const existing = id && kind === "card"
-    ? await prisma.siteContent.findUnique({ where: { key: id }, select: { imageUrl: true } }).catch(() => null)
+  const existing = id
+    ? await prisma.siteContent.findUnique({ where: { key: id }, select: { imageUrl: true, body: true } }).catch(() => null)
     : null;
+  if (id && !isDefault && (!existing || parsePaperArtEntry(existing.body)?.kind !== kind)) {
+    redirect(path + "?status=invalid");
+  }
   const cardImage = image || existing?.imageUrl || "";
   if (kind === "card" && (!isCardImage(cardImage) || (image && !await validateStoredCardImage(image)))) {
     redirect(path + "?status=invalid");
@@ -47,4 +54,63 @@ export async function savePaperArt(form: FormData) {
     redirect(path + "?status=error");
   }
   redirect(path + "?status=saved");
+}
+
+const batchCard = z.object({
+  uploadId: z.string().uuid(),
+  name: z.string().trim().min(1).max(100),
+  category: paperArtCardCategory,
+  published: z.boolean(),
+  image: z.string().max(800_100)
+});
+
+export async function saveBatchPaperArtCard(input: z.input<typeof batchCard>) {
+  if (!await siteAdminAuthorized()) return { error: "登入已逾時，請重新登入後再試。" };
+  const parsed = batchCard.safeParse(input);
+  if (!parsed.success || !await validateStoredCardImage(parsed.data.image)) return { error: "圖卡名稱、分類或圖片無效。" };
+  const { uploadId, name, category, published, image } = parsed.data;
+  const key = paperArtPrefix + "batch:" + uploadId;
+  try {
+    await prisma.siteContent.upsert({
+      where: { key },
+      create: {
+        key,
+        title: name,
+        subtitle: published ? "published" : "draft",
+        body: JSON.stringify({ kind: "card", category }),
+        imageUrl: image
+      },
+      update: {}
+    });
+    return { ok: true };
+  } catch {
+    return { error: "無法儲存這張圖卡，請稍後重試。" };
+  }
+}
+
+export async function reclassifyPaperArtCards(form: FormData) {
+  await requireSiteAdmin("paper-art");
+  const category = paperArtCardCategory.safeParse(form.get("category"));
+  const selection = z.array(z.string().startsWith(paperArtPrefix).max(150)).min(1).max(maxPaperArtReclassify)
+    .safeParse([...new Set(form.getAll("cardId"))]);
+  if (!category.success || !selection.success) {
+    redirect(path + "?status=invalid-category");
+  }
+  const ids = selection.data;
+
+  let changed: boolean;
+  try {
+    changed = await prisma.$transaction(async tx => {
+      const matched = await tx.siteContent.findMany({ where: { key: { in: ids } }, select: { key: true, body: true } });
+      if (matched.length !== ids.length || matched.some(row => parsePaperArtEntry(row.body)?.kind !== "card")) return false;
+      await tx.siteContent.updateMany({
+        where: { key: { in: ids } },
+        data: { body: JSON.stringify({ kind: "card", category: category.data }) }
+      });
+      return true;
+    });
+  } catch {
+    redirect(path + "?status=error");
+  }
+  redirect(path + (changed ? "?status=reclassified" : "?status=invalid-category"));
 }

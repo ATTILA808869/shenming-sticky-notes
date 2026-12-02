@@ -1,4 +1,7 @@
 import { CardImageField } from "./CardImageField";
+import { BatchCardUpload } from "./BatchCardUpload";
+import { CardCategoryOptions } from "./CardCategoryOptions";
+import { SavedPaperArtCards } from "./SavedPaperArtCards";
 import { getPaperArtEntries, paperArtModels } from "@/lib/paper-art";
 import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "../AdminHeader";
@@ -32,14 +35,24 @@ function EntryForm({ kind, entry }: { kind: Entry["kind"]; entry?: Entry }) {
           {published}
           <button className="btn-primary w-fit">{buttonLabel}</button>
         </>
-      ) : <CardImageField savedImage={entry?.image} buttonLabel={buttonLabel}>{published}</CardImageField>}
+      ) : <CardImageField savedImage={entry?.image} buttonLabel={buttonLabel}>
+        <label className="grid gap-2 text-sm font-semibold">
+          圖卡分類
+          <select name="category" className="input" required={!entry} defaultValue={entry?.kind === "card" ? entry.category ?? "" : ""}>
+            <option value="" disabled={!entry}>{entry ? "尚未分類" : "選擇分類"}</option><CardCategoryOptions />
+          </select>
+        </label>
+        {published}
+      </CardImageField>}
     </form>
   );
 }
 
 const messages: Record<string, string> = {
   saved: "已儲存。",
-  invalid: "請填寫名稱，並上傳有效的 PNG、WebP 或 JPG 圖卡。",
+  invalid: "請確認名稱、圖卡分類及圖片格式。",
+  reclassified: "已更新所選圖卡的分類，上架狀態不變。",
+  "invalid-category": "請選擇有效的圖卡和分類。",
   error: "儲存失敗，請稍後再試。"
 };
 
@@ -53,14 +66,27 @@ export default async function PaperArtAdmin({ searchParams }: { searchParams: Pr
       <AdminHeader section="paper-art" />
       {status && Object.hasOwn(messages, status) && <p role="status">{messages[status]}</p>}
       {entries ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          {(["product", "card"] as const).map(kind => (
-            <section key={kind} className="temple-card grid content-start gap-4 p-6">
-              <h2 className="text-2xl font-black">{kind === "product" ? "紙藝商品" : "神明便利貼圖卡"}</h2>
-              <EntryForm kind={kind} />
-              {entries.filter(entry => entry.kind === kind).map(entry => <EntryForm key={entry.id} kind={kind} entry={entry} />)}
-            </section>
-          ))}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <section className="temple-card grid min-w-0 content-start gap-4 p-4 sm:p-6">
+            <h2 className="text-2xl font-black">紙藝商品</h2>
+            <EntryForm kind="product" />
+            {entries.filter(entry => entry.kind === "product").map(entry => <EntryForm key={entry.id} kind="product" entry={entry} />)}
+          </section>
+          <section className="temple-card grid min-w-0 content-start gap-4 p-4 sm:p-6">
+            <h2 className="text-2xl font-black">神明便利貼圖卡</h2>
+            <details className="rounded-lg border border-orange-100 p-4">
+              <summary className="cursor-pointer font-semibold">新增單張圖卡</summary>
+              <EntryForm kind="card" />
+            </details>
+            <details className="rounded-lg border border-orange-100 p-4" open>
+              <summary className="mb-3 cursor-pointer font-semibold">批量上架圖卡</summary>
+              <BatchCardUpload />
+            </details>
+            <SavedPaperArtCards cards={entries.filter(entry => entry.kind === "card").map(entry => ({
+              ...entry,
+              editor: <EntryForm key={entry.id + ":" + (entry.category ?? "")} kind="card" entry={entry} />
+            }))} />
+          </section>
         </div>
       ) : <p role="alert">暫時無法載入紙藝商品與圖卡，請稍後再試。</p>}
     </main>

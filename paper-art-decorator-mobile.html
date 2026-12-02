@@ -4,6 +4,9 @@ fieldset{margin:12px 0;border:1px solid #80624b;border-radius:10px}label{display
 #card-list button{display:grid;justify-items:center;gap:6px;width:116px;overflow-wrap:anywhere}
 #card-list img{width:68px;height:68px;object-fit:contain}
 #card-list{max-height:290px;overflow:auto}
+#card-filters{display:flex;flex-wrap:wrap;margin-bottom:8px}
+#card-filters button{font-size:14px;padding:6px 9px}
+#card-filters [aria-pressed=true]{background:#ead1ab;color:#20191a;border-color:#ead1ab}
 [id=workspace]>p{margin:6px 0}
 [hidden]{display:none!important}
 body>a{color:#ead1ab}
@@ -33,6 +36,7 @@ body>a{color:#ead1ab}
 <label>拍照 <input id="camera" type="file" accept="image/*" capture="environment"></label>
 <div class="hint" id="status" role="status">自備圖片僅在此裝置使用，不會上傳到官網。</div></fieldset>
 <fieldset id="official-cards" hidden><legend>選用神明便利貼圖卡</legend>
+<div id="card-filters" role="group" aria-label="圖卡分類"></div>
 <div id="card-list"></div><p id="card-status" role="status">載入中…</p></fieldset>
 <p id="catalog-status" role="status" hidden></p></aside>
 <div id="workspace"><p>按住素材拖曳，點空白取消選取。手機可雙指縮放。</p><canvas aria-label="3D 裝飾預覽"></canvas><div id="views"><button>斜視</button><button>正面</button><button>側面</button><button>俯視</button><button>放大</button><button>縮小</button></div>
@@ -234,6 +238,45 @@ async function placePicture(url,name,model,items){
  items.push({name,image:picture,x,y:model===0?.314:.188,z:model===0?0:.126,width,turn:0});
 }
 
+function showOfficialCards(cards,canPlace){
+ const cardStatus=el('card-status'),list=el('card-list'),filters=el('card-filters');
+ const categories=[['','全部'],['text','文字卡'],['deity','神明圖卡'],['blessing','祝壽祈福圖卡']];
+ function render(category){
+   const matching=category?cards.filter(card=>card.category===category):cards;
+   list.replaceChildren(...matching.map(card=>{
+     const button=document.createElement('button');
+     const image=new Image();
+     image.src=card.image;image.alt='';image.loading='lazy';
+     button.type='button';
+     button.append(image,document.createTextNode(card.name));
+     button.disabled=!canPlace;
+     button.onclick=async()=>{
+       const items=activeItems,model=base;
+       button.disabled=true;
+       try{
+         await placePicture(card.image,card.name,model,items);
+         if(items===activeItems)sync(items.length-1);
+         if(button.isConnected)cardStatus.textContent='已加入「'+card.name+'」。';
+       }catch{
+         if(button.isConnected)cardStatus.textContent='無法讀取「'+card.name+'」，請再試一次。';
+       }finally{
+         button.disabled=false;
+       }
+     };
+     return button;
+   }));
+   cardStatus.textContent=matching.length?'':category?'這個分類尚無圖卡。':'目前尚無可試搭的圖卡。';
+   for(const button of filters.children)button.setAttribute('aria-pressed',String(button.dataset.category===category));
+ }
+ filters.replaceChildren(...categories.map(([id,name])=>{
+   const button=document.createElement('button');
+   button.type='button';button.dataset.category=id;button.textContent=name;
+   button.onclick=()=>render(id);
+   return button;
+ }));
+ render('');
+}
+
 async function loadOfficialCatalog(){
  const status=el('catalog-status');
  const cardStatus=el('card-status');
@@ -257,29 +300,7 @@ async function loadOfficialCatalog(){
      status.hidden=false;
      status.textContent='紙藝商品上架後，就能選擇胚體開始試搭。';
    }
-   for(const card of cards){
-     const button=document.createElement('button');
-     const image=new Image();
-     image.src=card.image;image.alt='';image.loading='lazy';
-     button.type='button';
-     button.append(image,document.createTextNode(card.name));
-     button.disabled=!publishedProducts.length;
-     button.onclick=async()=>{
-       const items=activeItems,model=base;
-       button.disabled=true;
-       try{
-         await placePicture(card.image,card.name,model,items);
-         if(items===activeItems)sync(items.length-1);
-         cardStatus.textContent='已加入「'+card.name+'」。';
-       }catch{
-         cardStatus.textContent='無法讀取「'+card.name+'」，請再試一次。';
-       }finally{
-         button.disabled=false;
-       }
-     };
-     el('card-list').append(button);
-   }
-   cardStatus.textContent=cards.length?(publishedProducts.length?'點選圖卡即可加入目前的胚體。':'紙藝商品上架後即可加入圖卡。'):'目前尚無可試搭的圖卡。';
+   showOfficialCards(cards,publishedProducts.length>0);
  }catch{
    el('base').replaceChildren(new Option('暫時無法載入'));
    cardStatus.textContent='暫時無法載入商品與圖卡，請重新整理後再試。';
