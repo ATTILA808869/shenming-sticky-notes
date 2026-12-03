@@ -3,6 +3,7 @@
     "dev": "next dev",
     "build": "node prisma/apply-nezha-001.cjs && prisma generate && next build",
     "start": "next start",
+    "paper-art:build-chest": "node scripts/build-paper-art-chest.mjs",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts"
   },
@@ -26,6 +27,7 @@
     "eslint-config-next": "^15.3.3",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
+    "three": "0.187.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
