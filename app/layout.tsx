@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { FloatingHomeButton } from "@/components/FloatingHomeButton";
+import { SiteTrafficTracker } from "@/components/SiteTrafficTracker";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -100,6 +101,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </footer>
         <FloatingHomeButton />
+        <SiteTrafficTracker />
       </body>
     </html>
   );

@@ -17,6 +17,16 @@ model SiteContent {
   updatedAt DateTime @updatedAt
 }
 
+model SiteTrafficView {
+  id      String   @id @db.Uuid
+  day     DateTime @db.Date
+  visitor String   @db.Char(64)
+  path    String   @db.VarChar(150)
+  source  String?  @db.VarChar(150)
+
+  @@index([day])
+}
+
 model Category {
   id          String    @id @default(cuid())
   name        String

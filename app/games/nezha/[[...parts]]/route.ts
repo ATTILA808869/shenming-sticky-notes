@@ -96,9 +96,11 @@ function gameRevision() {
 async function asset(name: keyof typeof assetTypes) {
   const bytes = await readAsset(name);
   const battleOrigin = name === "battle.html" ? battleConnection()?.origin : null;
-  const body = name === "game.html" || name === "battle.html"
-    ? bytes.toString("utf8").replace("__NEZHA_REVISION__", await gameRevision())
-    : new Uint8Array(bytes);
+  const body = name === "index.html"
+    ? bytes.toString("utf8").replace("</html>", '<script defer src="/site-traffic.js"></script></html>')
+    : name === "game.html" || name === "battle.html"
+      ? bytes.toString("utf8").replace("__NEZHA_REVISION__", await gameRevision())
+      : new Uint8Array(bytes);
   return new Response(body, {
     headers: {
       ...privateHeaders,

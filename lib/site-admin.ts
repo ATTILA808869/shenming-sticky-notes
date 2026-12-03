@@ -7,5 +7,5 @@ export async function siteAdminAuthorized() {
 }
 
 export async function requireSiteAdmin(section: AdminSection = "site") {
-  if (!await siteAdminAuthorized()) redirect(section === "paper-art" ? "/admin/login?next=paper-art" : "/admin/login");
+  if (!await siteAdminAuthorized()) redirect(section === "site" ? "/admin/login" : "/admin/login?next=" + section);
 }

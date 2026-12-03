@@ -6,7 +6,7 @@ import { Home } from "lucide-react";
 
 export function FloatingHomeButton() {
   const pathname = usePathname();
-  if (pathname === "/") return null;
+  if (pathname === "/" || pathname === "/admin/traffic") return null;
   return (
     <Link
       href="/"
