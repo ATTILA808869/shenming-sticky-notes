@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Home } from "lucide-react";
 
 export function FloatingHomeButton() {
+  const pathname = usePathname();
+  if (pathname === "/") return null;
   return (
     <Link
       href="/"

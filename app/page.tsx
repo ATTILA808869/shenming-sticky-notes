@@ -3,10 +3,12 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, Gamepad2 } from "lucide-react";
 import { CulturalProductShowcase } from "@/components/CulturalProductShowcase";
 import { HeroImageCarousel } from "@/components/HeroImageCarousel";
+import { defaultCarouselSlides } from "@/lib/home-carousel";
+import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { getHomeContent } from "@/lib/storefront-data";
 
 export default async function HomePage() {
-  const home = await getHomeContent();
+  const [home, slides] = await Promise.all([getHomeContent(), getCarouselEntries().catch(() => defaultCarouselSlides)]);
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -47,7 +49,7 @@ export default async function HomePage() {
           </div>
         </div>
         <div className="order-2">
-          <div className="hidden relative mx-auto aspect-square w-full max-w-[560px] overflow-hidden rounded-lg border border-orange-100 bg-white shadow-soft lg:max-w-none">
+          {slides.length === 0 ? <div className="relative mx-auto aspect-square w-full max-w-[560px] overflow-hidden rounded-lg border border-orange-100 bg-white shadow-soft lg:max-w-none">
             <Image
               src={home?.imageUrl ?? "https://placehold.co/900x900/FFE2CF/2E2A27/png?text=God+Notes"}
               alt="神明便利貼品牌主視覺"
@@ -55,8 +57,7 @@ export default async function HomePage() {
               priority
               className="object-cover"
             />
-          </div>
-          <HeroImageCarousel />
+          </div> : <HeroImageCarousel slides={slides} />}
         </div>
       </section>
       <section className="container pb-12 sm:pb-16">

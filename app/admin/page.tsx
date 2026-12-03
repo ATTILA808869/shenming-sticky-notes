@@ -3,8 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { ImageField } from "@/components/ImageField";
 import { demoCategories, demoContents, demoPosts } from "@/lib/demo-data";
 import { paperArtPrefix } from "@/lib/paper-art";
+import { homeCarouselPrefix } from "@/lib/home-carousel";
+import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "./AdminHeader";
+import { HomeCarouselAdmin } from "./HomeCarouselAdmin";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -26,12 +29,15 @@ function TextArea({ name, label, defaultValue = "" }: { name: string; label: str
   );
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string }> }) {
   await requireSiteAdmin();
-  const [contents, categories, posts] = await Promise.all([
-    prisma.siteContent.findMany({ where: { NOT: { key: { startsWith: paperArtPrefix } } }, orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
+  const [{ carousel }, contents, categories, posts, slides] = await Promise.all([
+    searchParams,
+    prisma.siteContent.findMany({ where: { NOT: [paperArtPrefix, homeCarouselPrefix].map(prefix => ({ key: { startsWith: prefix } })) },
+      orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
     prisma.category.findMany({ orderBy: { createdAt: "asc" } }).catch(() => demoCategories),
-    prisma.post.findMany({ orderBy: { updatedAt: "desc" } }).catch(() => demoPosts)
+    prisma.post.findMany({ orderBy: { updatedAt: "desc" } }).catch(() => demoPosts),
+    getCarouselEntries(true).catch(() => null)
   ]);
 
   return (
@@ -54,6 +60,8 @@ export default async function AdminPage() {
             ))}
           </div>
         </section>
+
+        <HomeCarouselAdmin entries={slides} status={carousel} />
 
         <section className="temple-card p-6">
           <h2 className="text-2xl font-black">商品類別管理</h2>

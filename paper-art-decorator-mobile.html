@@ -18,6 +18,14 @@ fieldset{margin:12px 0;border:1px solid #80624b;border-radius:10px}label{display
 #card-status:empty{display:none}
 #export-status{margin:6px 0;color:#ead1ab;font-size:14px}
 #export-status:empty{display:none}
+#export-actions{display:flex;flex-wrap:wrap;gap:4px}
+#export-preview{position:fixed;inset:0;z-index:4;box-sizing:border-box;width:min(34rem,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;padding:14px;color:inherit;background:#2b2224;border:1px solid #9c7955;border-radius:8px;overflow:auto}
+#export-preview::backdrop{background:#100c0dd9}
+#export-preview header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#export-preview h2{margin:0;font-size:18px}
+#export-preview img{display:block;width:100%;max-height:58svh;object-fit:contain;background:#33272a;border-radius:4px;-webkit-touch-callout:default}
+#export-preview p{margin:10px 0;color:#ead1ab;font-size:14px}
+#export-preview a{display:inline-block;padding:8px 13px;border:1px solid #9c7955;background:#47352e;border-radius:6px;color:inherit;text-decoration:none}
 #upload-hint,#status{margin:6px 0}
 #status:empty{display:none}
 #stage>p{margin:6px 0}
@@ -34,7 +42,7 @@ body>a{color:#ead1ab}
 }
 @media(max-width:899px){
   body{display:flex;flex-direction:column;padding:12px}
-  body>a,body>label,#save{align-self:flex-start}
+  body>a,body>label,#export-actions{align-self:flex-start}
   h1{font-size:25px}
   #workspace{display:contents}
   #stage{order:1;position:sticky;top:0;z-index:2;background:#20191a;padding:4px 0 6px}
@@ -45,7 +53,7 @@ body>a{color:#ead1ab}
   #mobile-panels button{margin:0;min-height:44px;padding:5px 2px;font-size:14px}
   #mobile-panels [aria-pressed=true]{background:#ead1ab;color:#20191a}
   #asset-panel{order:2}
-  #edit,#save,#export-status{order:3}
+  #edit,#export-actions,#export-status{order:3}
   fieldset{min-inline-size:0}
   #card-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));max-height:none;overflow:visible;gap:6px}
   #card-list button{width:100%;height:auto;min-height:98px;padding:6px;margin:0;font-size:14px}
@@ -485,34 +493,87 @@ async function loadOfficialCatalog(){
 if(isOfficial)loadOfficialCatalog();
 el('upload').onchange=addPictures;
 const save=el('save'),exportStatus=document.createElement('p');
+const exportActions=document.createElement('div');
+exportActions.id='export-actions';
+save.before(exportActions);
+exportActions.append(save);
 exportStatus.id='export-status';
 exportStatus.setAttribute('role','status');
-save.after(exportStatus);
+exportActions.after(exportStatus);
 save.disabled=true;
 if(isOfficial){
  const watermark=new Image();
+ const fileName='paper-art-preview.png';
+ const photoDevice=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+   ||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+   ||(navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches);
+ const previewButton=document.createElement('button');
+ previewButton.type='button';previewButton.textContent='預覽圖片';previewButton.hidden=!photoDevice;previewButton.disabled=true;
+ exportActions.append(previewButton);
+ if(photoDevice)save.textContent='儲存到相簿';
+ const preview=document.createElement('dialog');
+ preview.id='export-preview';
+ preview.setAttribute('aria-labelledby','export-preview-title');
+ preview.innerHTML=`<header><h2 id="export-preview-title">搭配示意圖</h2><button type="button" aria-label="關閉預覽" title="關閉預覽">&#215;</button></header>
+   <img alt="附浮水印的搭配示意圖"><p>長按圖片，從裝置選單選擇儲存圖片。</p><a download="${fileName}">下載 PNG</a>`;
+ document.body.append(preview);
+ const previewImage=preview.querySelector('img'),previewDownload=preview.querySelector('a');
+ function clearPreview(){previewImage.removeAttribute('src');previewDownload.removeAttribute('href')}
+ preview.addEventListener('close',clearPreview);
+ preview.querySelector('button').onclick=()=>{
+   if(typeof preview.close==='function')preview.close();
+   else{preview.removeAttribute('open');clearPreview()}
+ };
+ function showPreview(url){
+   previewImage.src=url;previewDownload.href=url;
+   if(typeof preview.showModal==='function')preview.showModal();
+   else preview.setAttribute('open','');
+ }
+ function renderExport(){
+   try{
+     draw(false);
+     const output=document.createElement('canvas');
+     const w=output.width=canvas.width,h=output.height=canvas.height;
+     if(!w||!h)throw new Error('Preview is empty');
+     const ctx=output.getContext('2d');
+     ctx.fillStyle='#33272a';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0);
+     const scale=Math.min(w*.63/watermark.naturalWidth,h*.46/watermark.naturalHeight);
+     const markWidth=watermark.naturalWidth*scale,markHeight=watermark.naturalHeight*scale;
+     ctx.globalAlpha=.35;
+     ctx.drawImage(watermark,(w-markWidth)/2,(h-markHeight)/2,markWidth,markHeight);
+     return output.toDataURL('image/png');
+   }finally{draw()}
+ }
+ function downloadPng(url){
+   const link=document.createElement('a');
+   link.download=fileName;link.href=url;document.body.append(link);link.click();link.remove();
+ }
+ const showExportError=()=>{exportStatus.textContent='無法產生示意圖，請重新整理後再試。'};
  watermark.src='/images/paper-art-watermark.png';
  watermark.decode().then(()=>{
    save.disabled=false;
-   save.onclick=()=>{
+   previewButton.disabled=false;
+   previewButton.onclick=()=>{
      exportStatus.textContent='';
+     try{showPreview(renderExport())}catch{showExportError()}
+   };
+   save.onclick=async()=>{
+     exportStatus.textContent='';
+     save.disabled=true;
      try{
-       draw(false);
-       const output=document.createElement('canvas');
-       const w=output.width=canvas.width,h=output.height=canvas.height;
-       const ctx=output.getContext('2d');
-       ctx.fillStyle='#33272a';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0);
-       const scale=Math.min(w*.63/watermark.naturalWidth,h*.46/watermark.naturalHeight);
-       const markWidth=watermark.naturalWidth*scale,markHeight=watermark.naturalHeight*scale;
-       ctx.globalAlpha=.35;
-       ctx.drawImage(watermark,(w-markWidth)/2,(h-markHeight)/2,markWidth,markHeight);
-       const link=document.createElement('a');
-       link.download='paper-art-preview.png';link.href=output.toDataURL('image/png');link.click();
-     }catch{
-       exportStatus.textContent='無法下載示意圖，請重新整理後再試。';
-     }finally{
-       draw();
-     }
+       const url=renderExport();
+       if(!photoDevice){downloadPng(url);return}
+       if(navigator.share&&navigator.canShare){
+         try{
+           // Build the file synchronously so native sharing still has tap activation.
+           const png=Uint8Array.from(atob(url.split(',')[1]),char=>char.charCodeAt(0));
+           const files=[new File([png],fileName,{type:'image/png'})];
+           if(navigator.canShare({files})){await navigator.share({files});return}
+         }catch(error){if(error?.name==='AbortError')return}
+       }
+       showPreview(url);
+     }catch{showExportError()}
+     finally{save.disabled=false}
    };
  }).catch(()=>{exportStatus.textContent='浮水印載入失敗，請重新整理後再試。'});
 }else{

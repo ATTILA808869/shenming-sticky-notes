@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { maxCarouselUploadBytes, prepareCarouselImage } from "@/lib/home-carousel-image";
 import { siteAdminAuthorized } from "@/lib/site-admin";
 
 export async function POST(request: Request) {
@@ -14,6 +15,18 @@ export async function POST(request: Request) {
   const formData = await request.formData();
   const file = formData.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "Missing file" }, { status: 400 });
+
+  if (formData.get("purpose") === "home-carousel") {
+    if (file.size > maxCarouselUploadBytes) {
+      return NextResponse.json({ error: "輪播圖片不能超過 3 MB。" }, { status: 400 });
+    }
+    try {
+      const url = await prepareCarouselImage(Buffer.from(await file.arrayBuffer()));
+      return NextResponse.json({ url });
+    } catch {
+      return NextResponse.json({ error: "無法處理圖片，請改用 PNG、JPG 或 WebP。" }, { status: 400 });
+    }
+  }
 
   if (file.size > 1_500_000) {
     return NextResponse.json({ error: "Image is too large. Please use an image under 1.5MB." }, { status: 400 });

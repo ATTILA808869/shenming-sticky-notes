@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/format";
+import { homeCarouselPrefix } from "@/lib/home-carousel";
 import { paperArtPrefix } from "@/lib/paper-art";
 import { requireSiteAdmin } from "@/lib/site-admin";
 
@@ -18,7 +19,7 @@ const maybeInt = (formData: FormData, key: string) => {
 export async function updateSiteContent(formData: FormData) {
   await requireSiteAdmin();
   const key = text(formData, "key");
-  if (key.startsWith(paperArtPrefix)) throw new Error("Invalid site content key");
+  if (key.startsWith(paperArtPrefix) || key.startsWith(homeCarouselPrefix)) throw new Error("Invalid site content key");
   await prisma.siteContent.upsert({
     where: { key },
     update: {
