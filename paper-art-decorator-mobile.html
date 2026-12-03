@@ -63,7 +63,7 @@ body>a{color:#ead1ab}
 }
 @media(max-width:899px) and (max-height:500px){#stage{position:relative}canvas{height:200px}}
 </style><a href="/" id="home" hidden>返回神明便利貼</a><h1>紙藝 3D 裝飾試搭</h1>
-<label>選擇胚體 <select id="base"><option value="0">三層金紙蛋糕</option><option value="1">一桶金</option></select></label>
+<label>選擇胚體 <select id="base" aria-label="選擇胚體"><option value="0">三層金紙蛋糕</option><option value="1">一桶金</option></select> <span id="base-height" class="hint" aria-live="polite"></span></label>
 <aside id="asset-panel"><fieldset id="own-art"><legend>加入自己的裝飾</legend>
 <label>上傳圖片 <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
 <label>拍照 <input id="camera" type="file" accept="image/*" capture="environment"></label>
@@ -90,7 +90,7 @@ body>a{color:#ead1ab}
 <fieldset id="edit" disabled><legend>調整裝飾</legend>
 <label>素材 <select id="pick"></select></label>
 <label>左右 <input id="x" type="range" min="-.19" max=".19" step=".002"></label>
-<label>高度 <input id="y" type="range" min="0" max=".52" step=".002"></label>
+<label>高度 <input id="y" type="range" min="0" max=".66" step=".002"></label>
 <label>前後 <input id="z" type="range" min="-.19" max=".19" step=".002"></label>
 <label><span id="width-label">寬度</span> <input id="width" type="range" min=".02" max=".26" step=".001"></label>
 <label>朝向 <input id="turn" type="range" min="-180" max="180" step="1"></label>
@@ -121,6 +121,15 @@ if(isOfficial){
  document.getElementById('base').replaceChildren(new Option('載入中…'));
  document.getElementById('official-cards').hidden=false;
 }
+const baseHeights=[.46,.32];
+// The source meshes are grounded at y=0. Rescale only the bases, not the decorations.
+const baseScales=models.map((model,index)=>{
+ let top=0;
+ for(const [,vertices] of model)for(const [,y] of vertices)top=Math.max(top,y);
+ const scale=baseHeights[index]/top;
+ for(const [,vertices] of model)for(const p of vertices){p[0]*=scale;p[1]*=scale;p[2]*=scale}
+ return scale;
+});
 const makeTriangles=data=>data.flatMap(([rgb,v])=>Array.from({length:v.length/3},(_,i)=>[rgb,v.slice(i*3,i*3+3)]));
 const itemHeight=item=>item.width*(item.mesh?item.mesh.height:item.image.height/item.image.width);
 let base=0,tris=makeTriangles(models[0]);
@@ -129,7 +138,8 @@ let meshScene,meshSceneRequest;
 const pointers=new Map();
 let pinchDistance=0;
 const hasMesh=()=>activeItems.some(item=>item.mesh);
-const viewSize=(w,h)=>Math.min(w,h)*(base===0?(hasMesh()?1.88:2.3):1.78)*zoom;
+const viewSize=(w,h)=>Math.min(w,h)*1.53*zoom;
+const viewTarget=()=> (base===0?.185:.199)*baseScales[base];
 function schedule(){
  if(frame===undefined)frame=requestAnimationFrame(()=>{frame=undefined;draw()});
 }
@@ -138,7 +148,7 @@ function draw(showSelection=true){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  if(meshScene&&hasMesh()){
    const result=meshScene.draw({base:models[base],items:activeItems,selection:showSelection?selected():null,
-     width:w,height:h,scale:s,yaw:a,pitch:b,target:base===0?.185:.199});
+     width:w,height:h,scale:s,yaw:a,pitch:b,target:viewTarget()});
    if(!result)return;
    ctx.clearRect(0,0,w,h);
    ctx.drawImage(result.canvas,0,0);
@@ -154,8 +164,8 @@ function draw(showSelection=true){
    }
    return;
  }
- const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
- const transform=([x,y,z])=>{const d=x*sa+z*ca;y-=base===0?.185:.199;return [x*ca-z*sa,y*cb-d*sb,y*sb+d*cb]};
+ const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),target=viewTarget();
+ const transform=([x,y,z])=>{const d=x*sa+z*ca;y-=target;return [x*ca-z*sa,y*cb-d*sb,y*sb+d*cb]};
  const project=([x,y,z])=>{const k=s/(1-.62*z);return [w/2+x*k,h/2-y*k]};
  const makeLayer=(rgb,q)=>{
    const [x,y,z]=q;
@@ -240,7 +250,7 @@ canvas.onpointerdown=e=>{
  const item=pickAt(e);
  sync(item?activeItems.indexOf(item):-1);
  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
- const center=base===0?.185:.199;
+ const center=viewTarget();
  const depth=item?((item.y+itemHeight(item)/2-center)*sb+(item.x*sa+item.z*ca)*cb):0;
   const rect=canvas.getBoundingClientRect(), units=(1-.62*depth)/viewSize(canvas.width,canvas.height);
  drag={id:e.pointerId,item,point:coords(e),origin:item&&[item.x,item.y,item.z],ca,sa,cb,sb,units,rect};
@@ -306,10 +316,15 @@ function sync(index=0){
  updateFields();
  schedule();
 }
+function updateBaseSize(){
+ el('base-height').textContent='高 '+Math.round(baseHeights[base]*100)+' cm';
+ el('y').max=base===0?'.66':'.52';
+}
 el('base').onchange=()=>{
  const key=el('base').value;
  if(!products.has(key))return;
  base=products.get(key);tris=makeTriangles(models[base]);
+ updateBaseSize();
  if(!placements.has(key))placements.set(key,[]);
  activeItems=placements.get(key);
  drag=undefined;hitLayers=[];sync();
@@ -345,8 +360,8 @@ async function placePicture(url,name,model,items,widthCm){
  picture.getContext('2d').drawImage(photo,0,0,picture.width,picture.height);
  const width=typeof widthCm==='number'&&Number.isFinite(widthCm)
    ?bounded('width',widthCm/100):Math.min(.09,.14*picture.width/picture.height);
- const x=[0,-.042,.042,-.084,.084][items.length%5];
- items.push({name,image:picture,x,y:model===0?.314:.188,z:model===0?0:.126,width,turn:0,roll:0});
+ const scale=baseScales[model],x=[0,-.042,.042,-.084,.084][items.length%5]*scale;
+ items.push({name,image:picture,x,y:model===0?baseHeights[model]:.188*scale,z:model===0?0:.126*scale,width,turn:0,roll:0});
 }
 
 const accessoryMeshes=new Map();
@@ -359,8 +374,9 @@ async function placeAccessory(entry,model,items){
    accessoryMeshes.set(entry.model,scene.load(entry.model).catch(error=>{accessoryMeshes.delete(entry.model);throw error}));
  }
  const mesh=await accessoryMeshes.get(entry.model),count=items.filter(item=>item.mesh).length;
- const offset=[0,-.048,.048,-.09,.09][count%5];
- items.push({name:entry.name,mesh,x:bounded('x',model===0?offset:.109+offset),y:model===0?.314:.022,z:model===0?.005:.075,
+ const scale=baseScales[model],offset=[0,-.048,.048,-.09,.09][count%5];
+ items.push({name:entry.name,mesh,x:bounded('x',model===0?offset:.109*scale+offset),
+   y:model===0?baseHeights[model]:.022*scale,z:(model===0?.005:.075)*scale,
    width:entry.initialWidth,fixedSize:entry.fixedSize===true,turn:0});
  if(items===activeItems&&a===.42&&b===.43)[a,b]=oblique();
 }
@@ -501,5 +517,5 @@ if(isOfficial){
 }else{
  exportStatus.textContent='請從官網試搭頁下載附浮水印的示意圖。';
 }
-new ResizeObserver(schedule).observe(canvas);sync();
+new ResizeObserver(schedule).observe(canvas);if(!isOfficial)updateBaseSize();sync();
 </script></html>
