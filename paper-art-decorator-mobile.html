@@ -121,25 +121,45 @@ const makeTriangles=data=>data.flatMap(([rgb,v])=>Array.from({length:v.length/3}
 const itemHeight=item=>item.width*(item.mesh?item.mesh.height:item.image.height/item.image.width);
 let base=0,tris=makeTriangles(models[0]);
 let a=.42,b=.43,zoom=1,drag,hitLayers=[],meshCache,frame;
+let meshScene,meshSceneRequest;
 const pointers=new Map();
 let pinchDistance=0;
-const viewSize=(w,h)=>Math.min(w,h)*(base===0?(activeItems.some(item=>item.mesh)?1.88:2.3):1.78)*zoom;
+const hasMesh=()=>activeItems.some(item=>item.mesh);
+const viewSize=(w,h)=>Math.min(w,h)*(base===0?(hasMesh()?1.88:2.3):1.78)*zoom;
 function schedule(){
  if(frame===undefined)frame=requestAnimationFrame(()=>{frame=undefined;draw()});
 }
 function draw(showSelection=true){
   const w=canvas.clientWidth,h=canvas.clientHeight,s=viewSize(w,h);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ if(meshScene&&hasMesh()){
+   const result=meshScene.draw({base:models[base],items:activeItems,selection:showSelection?selected():null,
+     width:w,height:h,scale:s,yaw:a,pitch:b,target:base===0?.185:.199});
+   if(!result)return;
+   ctx.clearRect(0,0,w,h);
+   ctx.drawImage(result.canvas,0,0);
+   const outline=result.outline;
+   if(outline){
+     ctx.strokeStyle='#ffdf8b';ctx.lineWidth=1.5;
+     if(outline.rect){
+       const [x,y,width,height]=outline.rect;ctx.strokeRect(x-2,y-2,width+4,height+4);
+     }else{
+       ctx.beginPath();outline.points.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](x,y));
+       ctx.closePath();ctx.stroke();
+     }
+   }
+   return;
+ }
  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
  const transform=([x,y,z])=>{const d=x*sa+z*ca;y-=base===0?.185:.199;return [x*ca-z*sa,y*cb-d*sb,y*sb+d*cb]};
  const project=([x,y,z])=>{const k=s/(1-.62*z);return [w/2+x*k,h/2-y*k]};
- const makeLayer=(rgb,q,item)=>{
+ const makeLayer=(rgb,q)=>{
    const [x,y,z]=q;
    const u=y.map((v,i)=>v-x[i]),v=z.map((v,i)=>v-x[i]);
    const n=u.map((_,i)=>u[(i+1)%3]*v[(i+2)%3]-u[(i+2)%3]*v[(i+1)%3]);
    const light=Math.abs((-.45*n[0]+.69*n[1]+.55*n[2])/(Math.hypot(...n)||1));
    const color='rgb('+rgb.map(c=>Math.min(255,Math.round(c*255*(.59+.50*light)))).join(',')+')';
-   return [q.map(project),q.reduce((sum,v)=>sum+v[2],0),color,item];
+   return [q.map(project),q.reduce((sum,v)=>sum+v[2],0),color];
  };
   const key=[base,a,b,s,w,h].join('/');
  if(meshCache?.key!==key){
@@ -149,11 +169,6 @@ function draw(showSelection=true){
  const sorted=meshCache.layers.slice();
  for(const item of activeItems){
   const theta=item.turn*Math.PI/180,cos=Math.cos(theta),sin=Math.sin(theta);
-  if(item.mesh){
-    const pose=([x,y,z])=>transform([item.x+(x*cos-z*sin)*item.width,item.y+y*item.width,item.z+(x*sin+z*cos)*item.width]);
-    for(const [rgb,points] of item.mesh.tris)sorted.push(makeLayer(rgb,points.map(pose),item));
-    continue;
-  }
   const dx=cos*item.width*.5,dz=sin*item.width*.5;
   const top=item.y+itemHeight(item);
   const pts=[[item.x-dx,top,item.z-dz],[item.x+dx,top,item.z+dz],[item.x-dx,item.y,item.z-dz]].map(transform);
@@ -162,7 +177,7 @@ function draw(showSelection=true){
  sorted.sort((x,y)=>x[1]-y[1]);
  ctx.clearRect(0,0,w,h);
  hitLayers=[];
- let outline,meshOutline;
+ let outline;
  const selection=showSelection?selected():null;
  for(const [pts,,color,item] of sorted){
    const textured=!color;
@@ -174,28 +189,21 @@ function draw(showSelection=true){
      ctx.save();ctx.transform((xx-x)/image.width,(xy-y)/image.width,(yx-x)/image.height,(yy-y)/image.height,x,y);
      ctx.drawImage(image,0,0);ctx.restore();continue;
    }
-   if(item&&item===selection){
-     meshOutline??=[Infinity,Infinity,-Infinity,-Infinity];
-     for(const [x,y] of pts){
-       meshOutline[0]=Math.min(meshOutline[0],x);meshOutline[1]=Math.min(meshOutline[1],y);
-       meshOutline[2]=Math.max(meshOutline[2],x);meshOutline[3]=Math.max(meshOutline[3],y);
-     }
-   }
    ctx.beginPath();pts.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](x,y));
    ctx.closePath();ctx.fillStyle=color;ctx.fill();
  }
- if(outline||meshOutline){ctx.lineWidth=1.5;ctx.strokeStyle='#ffdf8b'}
  if(outline){
+   ctx.lineWidth=1.5;ctx.strokeStyle='#ffdf8b';
    const [[x,y],[u,v],[m,n]]=outline;
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.lineTo(u+m-x,v+n-y);ctx.lineTo(m,n);ctx.closePath();
    ctx.stroke();
  }
- if(meshOutline){const [x,y,right,bottom]=meshOutline;ctx.strokeRect(x-2,y-2,right-x+4,bottom-y+4)}
 
 }
 function scale(k){zoom=Math.min(2.5,Math.max(.6,zoom*k));schedule()}
 function pickAt(event){
  const rect=canvas.getBoundingClientRect();
+ if(meshScene&&hasMesh())return meshScene.pick((event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height);
  const x=(event.clientX-rect.left)*canvas.width/rect.width;
  const y=(event.clientY-rect.top)*canvas.height/rect.height;
  for(let i=hitLayers.length-1;i>=0;i--){
@@ -259,7 +267,8 @@ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
  canvas.style.cursor='grab';
 };
 canvas.addEventListener('wheel',e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))},{passive:false});
-document.querySelectorAll('#views button').forEach((button,i)=>button.onclick=()=>{if(i>3){scale(i===4?1.15:.87);return}[a,b]=[[.42,.43],[0,.12],[Math.PI/2,.15],[0,1.56]][i];zoom=1;draw()});
+const oblique=()=>hasMesh()?[.53,.34]:[.42,.43];
+document.querySelectorAll('#views button').forEach((button,i)=>button.onclick=()=>{if(i>3){scale(i===4?1.15:.87);return}[a,b]=[oblique(),[0,.12],[Math.PI/2,.15],[0,1.56]][i];zoom=1;draw()});
 
 const el=id=>document.getElementById(id), placements=new Map([['0',[]],['1',[]]]), fields=['x','y','z','width','turn'];
 const bounded=(field,value)=>Math.max(Number(el(field).min),Math.min(Number(el(field).max),value));
@@ -326,20 +335,18 @@ async function placePicture(url,name,model,items){
 
 const accessoryMeshes=new Map();
 async function placeAccessory(entry,model,items){
- if(!accessoryMeshes.has(entry.mesh)){
-   accessoryMeshes.set(entry.mesh,fetch(entry.mesh).then(async response=>{
-     if(!response.ok)throw new Error('Accessory unavailable');
-     const tris=makeTriangles(await response.json());
-     let height=0;
-     for(const [,points] of tris)for(const [,y] of points)height=Math.max(y,height);
-     if(!height)throw new Error('Accessory mesh is empty');
-     return {tris,height};
-   }).catch(error=>{accessoryMeshes.delete(entry.mesh);throw error}));
+ meshSceneRequest??=import('/paper-art-assets/scene.mjs').then(({createPaperArtScene})=>{
+   meshScene=createPaperArtScene();return meshScene;
+ }).catch(error=>{meshSceneRequest=undefined;throw error});
+ const scene=await meshSceneRequest;
+ if(!accessoryMeshes.has(entry.model)){
+   accessoryMeshes.set(entry.model,scene.load(entry.model).catch(error=>{accessoryMeshes.delete(entry.model);throw error}));
  }
- const mesh=await accessoryMeshes.get(entry.mesh),count=items.filter(item=>item.mesh).length;
+ const mesh=await accessoryMeshes.get(entry.model),count=items.filter(item=>item.mesh).length;
  const offset=[0,-.048,.048,-.09,.09][count%5];
  items.push({name:entry.name,mesh,x:bounded('x',model===0?offset:.109+offset),y:model===0?.314:.022,z:model===0?.005:.075,
    width:entry.initialWidth,fixedSize:entry.fixedSize===true,turn:0});
+ if(items===activeItems&&a===.42&&b===.43)[a,b]=oblique();
 }
 
 function showOfficialCards(cards,canPlace){

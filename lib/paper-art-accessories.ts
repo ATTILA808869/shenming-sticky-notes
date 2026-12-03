@@ -7,7 +7,7 @@ export const paperArtAccessories = [
     category: "accessory",
     name: "迷你寶箱",
     image: root + "/mini-treasure-chest.webp",
-    mesh: root + "/mini-treasure-chest.mesh.json",
+    model: root + "/mini-treasure-chest.glb",
     initialWidth: 0.074,
     fixedSize: true
   }
