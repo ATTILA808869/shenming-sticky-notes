@@ -1,5 +1,5 @@
 const taipeiCalendar = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" });
-const publicPaths = new Set(["/", "/about", "/contact", "/blog", "/categories", "/products", "/paper-art", "/games/nezha"]);
+const publicPaths = new Set(["/", "/about", "/contact", "/blog", "/categories", "/products", "/paper-art"]);
 const dayMs = 86_400_000;
 
 export const trafficRanges = { today: 1, "7": 7, "30": 30 } as const;

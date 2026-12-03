@@ -1,7 +1,7 @@
 (() => {
   if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl || !globalThis.crypto?.randomUUID) return;
   const key = 'shenming-traffic-visitor';
-  const paths = new Set(['/', '/about', '/contact', '/blog', '/categories', '/products', '/paper-art', '/games/nezha']);
+  const paths = new Set(['/', '/about', '/contact', '/blog', '/categories', '/products', '/paper-art']);
   let visitor, until = 0, previousPath;
 
   function visitorId() {

@@ -1,7 +1,7 @@
 {
   "scripts": {
     "dev": "next dev",
-    "build": "node prisma/apply-nezha-001.cjs && prisma generate && next build",
+    "build": "node prisma/apply-site-001.cjs && prisma generate && next build",
     "start": "next start",
     "paper-art:build-chest": "node scripts/build-paper-art-chest.mjs",
     "db:push": "prisma db push",

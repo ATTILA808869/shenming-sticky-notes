@@ -13,7 +13,7 @@ test("report dates shift at midnight in Taipei", () => {
 test("only known public routes can be recorded", () => {
   assert.equal(publicTrafficPath("/paper-art/"), "/paper-art");
   assert.equal(publicTrafficPath("/blog/%E9%97%9C%E5%85%AC"), "/blog/關公");
-  for (const path of ["/admin/traffic", "/games/nezha/gm", "/api/site-traffic", "/about?email=private", "/blog/%", "/blog/../admin"]) {
+  for (const path of ["/admin/traffic", "/games/nezha", "/games/nezha/gm", "/api/site-traffic", "/about?email=private", "/blog/%", "/blog/../admin"]) {
     assert.equal(publicTrafficPath(path), null, path);
   }
 });
