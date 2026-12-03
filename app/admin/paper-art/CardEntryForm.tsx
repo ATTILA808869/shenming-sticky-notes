@@ -9,6 +9,7 @@ export type SavedCard = {
   image: string;
   published: boolean;
   category?: PaperArtCardCategory;
+  widthCm?: number;
 };
 
 export function CardEntryForm({ entry }: { entry?: SavedCard }) {
@@ -20,7 +21,7 @@ export function CardEntryForm({ entry }: { entry?: SavedCard }) {
         圖卡名稱
         <input name="name" className="input" required maxLength={100} defaultValue={entry?.name} />
       </label>
-      <CardImageField savedImage={entry?.image} buttonLabel={entry ? "儲存變更" : "新增"}>
+      <CardImageField savedImage={entry?.image} savedWidthCm={entry?.widthCm} buttonLabel={entry ? "儲存變更" : "新增"}>
         <label className="grid gap-2 text-sm font-semibold">
           圖卡分類
           <select name="category" className="input" required={!entry} defaultValue={entry?.category ?? ""}>

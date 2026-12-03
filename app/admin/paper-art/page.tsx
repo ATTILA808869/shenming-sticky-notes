@@ -35,7 +35,7 @@ function ProductForm({ entry }: { entry?: Product }) {
 
 const messages: Record<string, string> = {
   saved: "已儲存。",
-  invalid: "請確認名稱、圖卡分類及圖片格式。",
+  invalid: "請確認名稱、圖卡分類、圖片格式及尺寸。",
   reclassified: "已更新所選圖卡的分類，上架狀態不變。",
   "invalid-category": "請選擇有效的圖卡和分類。",
   error: "儲存失敗，請稍後再試。"

@@ -2,10 +2,12 @@
 
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { ImagePlus } from "lucide-react";
-import { cardImageBackground, cardImageMessages, prepareCardUpload, type PreparedCardImage } from "./card-upload";
+import { CardSizeField } from "./CardSizeField";
+import { cardImageMessages, prepareCardUpload, type PreparedCardImage } from "./card-upload";
 
-export function CardImageField({ savedImage, buttonLabel, children }: {
+export function CardImageField({ savedImage, savedWidthCm, buttonLabel, children }: {
   savedImage?: string;
+  savedWidthCm?: number;
   buttonLabel: string;
   children: ReactNode;
 }) {
@@ -39,12 +41,7 @@ export function CardImageField({ savedImage, buttonLabel, children }: {
         <span className="flex items-center gap-2"><ImagePlus size={18} aria-hidden="true" /> 選擇圖卡圖片</span>
         <input type="file" accept=".png,.jpg,.jpeg,.webp" className="min-w-0" onChange={prepare} disabled={pending} />
       </label>
-      {(chosen || savedImage) && (
-        // Originals and previews can be local data URLs.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={chosen || savedImage} alt={chosen ? "新圖卡預覽" : "已儲存圖卡"}
-          className={"h-32 w-32 rounded border " + cardImageBackground} />
-      )}
+      <CardSizeField image={chosen || savedImage} savedWidthCm={savedWidthCm} />
       {result?.status === "removed" && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={keepOriginal} onChange={event => setKeepOriginal(event.target.checked)} /> 保留原圖

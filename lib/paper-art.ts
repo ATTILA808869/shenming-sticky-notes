@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { paperArtCardCategories } from "@/lib/paper-art-card";
+import { maxPaperArtCardWidthCm, minPaperArtCardWidthCm, paperArtCardCategories } from "@/lib/paper-art-card";
 
 export const paperArtPrefix = "paper-art:";
 export const paperArtModels = ["三層金紙蛋糕", "一桶金"] as const;
@@ -12,7 +12,11 @@ export const paperArtEntry = z.discriminatedUnion("kind", [
     kind: z.literal("product"),
     model: z.union([z.literal(0), z.literal(1)])
   }),
-  z.object({ kind: z.literal("card"), category: paperArtCardCategory.optional() })
+  z.object({
+    kind: z.literal("card"),
+    category: paperArtCardCategory.optional(),
+    widthCm: z.number().min(minPaperArtCardWidthCm).max(maxPaperArtCardWidthCm).multipleOf(0.1).optional()
+  })
 ]);
 
 export function isCardImage(value: string) {

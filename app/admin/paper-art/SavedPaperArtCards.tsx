@@ -142,6 +142,7 @@ export function SavedPaperArtCards({ cards }: { cards: SavedCard[] }) {
                     <strong className="block break-words text-sm">{card.name}</strong>
                     <span className="block text-xs text-neutral-600">
                       {card.category ? paperArtCardCategoryLabels[card.category] : "尚未分類"} · {card.published ? "已上架" : "草稿"}
+                      {card.widthCm !== undefined && ` · ${card.widthCm} cm`}
                     </span>
                   </span>
                 </label>
@@ -152,7 +153,7 @@ export function SavedPaperArtCards({ cards }: { cards: SavedCard[] }) {
                 </button>
               </div>
               {editing === card.id && <div className="mt-2">
-                <CardEntryForm key={card.id + ":" + card.name + ":" + (card.category ?? "") + ":" + card.published} entry={card} />
+                <CardEntryForm key={card.id + ":" + card.name + ":" + (card.category ?? "") + ":" + card.published + ":" + (card.widthCm ?? "")} entry={card} />
               </div>}
             </li>
           ))}

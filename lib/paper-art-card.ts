@@ -9,3 +9,5 @@ export const paperArtCardCategoryLabels: Record<PaperArtCardCategory, string> = 
 
 export const maxPaperArtBatch = 20;
 export const maxPaperArtReclassify = 100;
+export const minPaperArtCardWidthCm = 2;
+export const maxPaperArtCardWidthCm = 26;

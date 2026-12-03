@@ -20,8 +20,10 @@ export async function savePaperArt(form: FormData) {
   const kind = read("kind");
   const model = read("model");
   const image = read("image");
+  const widthCm = read("widthCm");
   const entry = paperArtEntry.safeParse({
-    kind, model: model === "0" || model === "1" ? Number(model) : undefined, category: read("category") || undefined
+    kind, model: model === "0" || model === "1" ? Number(model) : undefined,
+    category: read("category") || undefined, widthCm: widthCm ? Number(widthCm) : undefined
   });
   const isDefault = paperArtDefaultIds.some(defaultId => defaultId === id);
   if (!entry.success || !name || name.length > 100 || (id && !id.startsWith(paperArtPrefix))
@@ -102,11 +104,19 @@ export async function reclassifyPaperArtCards(form: FormData) {
   try {
     changed = await prisma.$transaction(async tx => {
       const matched = await tx.siteContent.findMany({ where: { key: { in: ids } }, select: { key: true, body: true } });
-      if (matched.length !== ids.length || matched.some(row => parsePaperArtEntry(row.body)?.kind !== "card")) return false;
-      await tx.siteContent.updateMany({
-        where: { key: { in: ids } },
-        data: { body: JSON.stringify({ kind: "card", category: category.data }) }
-      });
+      if (matched.length !== ids.length) return false;
+      const updates = new Map<string, string[]>();
+      for (const row of matched) {
+        const entry = parsePaperArtEntry(row.body);
+        if (entry?.kind !== "card") return false;
+        const body = JSON.stringify({ ...entry, category: category.data });
+        const keys = updates.get(body) ?? [];
+        keys.push(row.key);
+        updates.set(body, keys);
+      }
+      for (const [body, keys] of updates) {
+        await tx.siteContent.updateMany({ where: { key: { in: keys } }, data: { body } });
+      }
       return true;
     });
   } catch {
