@@ -18,6 +18,8 @@ fieldset{margin:12px 0;border:1px solid #80624b;border-radius:10px}label{display
 #card-status:empty{display:none}
 #export-status{margin:6px 0;color:#ead1ab;font-size:14px}
 #export-status:empty{display:none}
+#upload-hint,#status{margin:6px 0}
+#status:empty{display:none}
 #stage>p{margin:6px 0}
 #edit label.roll-control{display:inline-grid;grid-template-columns:auto minmax(4rem,8rem) 3.25rem;align-items:center;gap:8px}
 .roll-control output{font-size:14px;font-variant-numeric:tabular-nums;text-align:right}
@@ -65,9 +67,10 @@ body>a{color:#ead1ab}
 </style><a href="/" id="home" hidden>返回神明便利貼</a><h1>紙藝 3D 裝飾試搭</h1>
 <label>選擇胚體 <select id="base" aria-label="選擇胚體"><option value="0">三層金紙蛋糕</option><option value="1">一桶金</option></select> <span id="base-height" class="hint" aria-live="polite"></span></label>
 <aside id="asset-panel"><fieldset id="own-art"><legend>加入自己的裝飾</legend>
-<label>上傳圖片 <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
-<label>拍照 <input id="camera" type="file" accept="image/*" capture="environment"></label>
-<div class="hint" id="status" role="status">自備圖片僅在此裝置使用，不會上傳到官網。</div></fieldset>
+<label>上傳圖片 <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="upload-hint" multiple></label>
+<p class="hint" id="upload-hint">請上傳已去背的圖片，建議使用透明背景的 PNG 或 WebP。本頁不會自動去背。</p>
+<div class="hint">自備圖片僅在此裝置使用，不會上傳到官網。</div>
+<div class="hint" id="status" role="status"></div></fieldset>
 <fieldset id="official-cards" hidden><legend>神明便利貼官方素材</legend>
 <input type="search" id="card-search" aria-label="搜尋素材名稱" placeholder="搜尋素材名稱" maxlength="100" disabled>
 <div id="card-filters" role="group" aria-label="圖卡分類"></div>
@@ -482,7 +485,7 @@ async function loadOfficialCatalog(){
  }
 }
 if(isOfficial)loadOfficialCatalog();
-el('upload').onchange=el('camera').onchange=addPictures;
+el('upload').onchange=addPictures;
 const save=el('save'),exportStatus=document.createElement('p');
 exportStatus.id='export-status';
 exportStatus.setAttribute('role','status');
