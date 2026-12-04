@@ -18,7 +18,8 @@ export const defaultCarouselSlides: CarouselSlide[] = [
 export const carouselSettings = z.object({
   order: z.number().int().min(1).max(999),
   visible: z.boolean(),
-  uploaded: z.boolean()
+  uploaded: z.boolean(),
+  removed: z.literal(true).optional()
 });
 
 export function isCarouselDestination(value: string) {

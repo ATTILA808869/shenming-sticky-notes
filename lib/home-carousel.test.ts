@@ -19,6 +19,11 @@ test("carousel settings preserve order and visibility", () => {
   assert.equal(parseCarouselSettings("not JSON"), null);
 });
 
+test("removal is distinct from hiding a carousel image", () => {
+  assert.equal(parseCarouselSettings('{"order":10,"visible":false,"uploaded":false}')?.removed, undefined);
+  assert.equal(parseCarouselSettings('{"order":10,"visible":false,"uploaded":false,"removed":true}')?.removed, true);
+});
+
 test("carousel uploads preserve proportions and are stored as bounded WebP images", async () => {
   const input = await sharp({ create: { width: 1600, height: 800, channels: 3, background: "#ee674d" } }).jpeg().toBuffer();
   const value = await prepareCarouselImage(input);

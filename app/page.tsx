@@ -3,12 +3,11 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck } from "lucide-react";
 import { CulturalProductShowcase } from "@/components/CulturalProductShowcase";
 import { HeroImageCarousel } from "@/components/HeroImageCarousel";
-import { defaultCarouselSlides } from "@/lib/home-carousel";
 import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { getHomeContent } from "@/lib/storefront-data";
 
 export default async function HomePage() {
-  const [home, slides] = await Promise.all([getHomeContent(), getCarouselEntries().catch(() => defaultCarouselSlides)]);
+  const [home, slides] = await Promise.all([getHomeContent(), getCarouselEntries().catch(() => [])]);
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Organization",

@@ -26,19 +26,24 @@ export async function saveCarouselSlide(_error: string, form: FormData) {
     const key = homeCarouselPrefix + (id || randomUUID());
     const original = defaultCarouselSlides.some(slide => slide.id === id);
     const row = id ? await prisma.siteContent.findUnique({ where: { key }, select: { body: true } }) : null;
-    if (id && !original && !row) return "找不到這張輪播圖片。";
+    const previous = row && parseCarouselSettings(row.body);
+    if ((id && !original && !row) || previous?.removed) return "找不到這張輪播圖片。";
     if (!id && (await getCarouselEntries(true)).length >= maxCarouselSlides) return `最多可新增 ${maxCarouselSlides} 張輪播圖片。`;
     const settings = carouselSettings.safeParse({
       order: Number(value(form, "order")), visible: form.has("visible"),
-      uploaded: Boolean(image || (row && parseCarouselSettings(row.body)?.uploaded))
+      uploaded: Boolean(image || previous?.uploaded)
     });
     if (!settings.success) return "顯示順序須為 1 到 999 的整數。";
     if (!settings.data.uploaded && !original) return "請先上傳輪播圖片。";
     const content = { title, subtitle: href || null, body: JSON.stringify(settings.data) };
-    await prisma.siteContent.upsert({
-      where: { key }, create: { key, ...content, imageUrl: image || null },
-      update: { ...content, ...(image ? { imageUrl: image } : {}) }
-    });
+    if (row) {
+      const result = await prisma.siteContent.updateMany({
+        where: { key, body: row.body }, data: { ...content, ...(image ? { imageUrl: image } : {}) }
+      });
+      if (!result.count) return "這張輪播圖片已變更，請重新整理後再試。";
+    } else {
+      await prisma.siteContent.create({ data: { key, ...content, imageUrl: image || null } });
+    }
   } catch {
     return "無法儲存輪播圖片，請稍後再試。";
   }
@@ -56,11 +61,10 @@ export async function deleteCarouselSlide(form: FormData) {
   let changed = false;
   try {
     if (original !== -1) {
-      const row = await prisma.siteContent.findUnique({ where: { key }, select: { body: true } });
-      const settings = row && parseCarouselSettings(row.body);
-      const body = JSON.stringify({ order: (original + 1) * 10, uploaded: false, ...settings, visible: false });
-      await prisma.siteContent.upsert({ where: { key }, update: { body },
-        create: { key, title: defaultCarouselSlides[original].alt, subtitle: defaultCarouselSlides[original].href, body } });
+      // Keep only a marker so the built-in image is not added back on the next read.
+      const body = JSON.stringify({ order: (original + 1) * 10, visible: false, uploaded: false, removed: true });
+      const deleted = { title: "", subtitle: null, imageUrl: null, body };
+      await prisma.siteContent.upsert({ where: { key }, update: deleted, create: { key, ...deleted } });
       changed = true;
     } else {
       changed = (await prisma.siteContent.deleteMany({ where: { key } })).count === 1;
@@ -70,5 +74,5 @@ export async function deleteCarouselSlide(form: FormData) {
   }
   revalidatePath("/");
   revalidatePath("/admin");
-  redirect(returnToCarousel(!changed ? "missing" : original === -1 ? "deleted" : "hidden"));
+  redirect(returnToCarousel(changed ? "deleted" : "missing"));
 }

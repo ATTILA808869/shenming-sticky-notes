@@ -3,8 +3,7 @@
 import { useActionState, useId, useState, type ChangeEvent } from "react";
 import { Upload } from "lucide-react";
 import type { CarouselEntry } from "@/lib/home-carousel-data";
-import { deleteCarouselSlide, saveCarouselSlide } from "./carousel-actions";
-import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
+import { saveCarouselSlide } from "./carousel-actions";
 
 export function CarouselSlideForm({ entry, nextOrder }: { entry?: CarouselEntry; nextOrder: number }) {
   const [alt, setAlt] = useState(entry?.alt ?? "");
@@ -81,9 +80,6 @@ export function CarouselSlideForm({ entry, nextOrder }: { entry?: CarouselEntry;
           <button className="btn-primary disabled:opacity-50" disabled={!src || uploading || saving}>
             {saving ? "儲存中…" : entry ? "儲存輪播" : "新增輪播圖片"}
           </button>
-          {entry && (!entry.isDefault || entry.visible) && <ConfirmDeleteButton action={deleteCarouselSlide} name={entry.alt}
-            label={entry.isDefault ? "從首頁移除" : "刪除"} disabled={saving || uploading}
-            description={entry.isDefault ? `要把「${entry.alt}」從首頁移除嗎？之後仍可以重新顯示。` : undefined} />}
         </div>
       </div>
     </form>
