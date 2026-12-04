@@ -8,6 +8,7 @@ import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "./AdminHeader";
 import { HomeCarouselAdmin } from "./HomeCarouselAdmin";
+import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -29,9 +30,18 @@ function TextArea({ name, label, defaultValue = "" }: { name: string; label: str
   );
 }
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string }> }) {
+const categoryMessages: Record<string, string> = {
+  deleted: "已刪除商品類別。",
+  "in-use": "這個類別仍有商品，不能直接刪除，以免連帶移除商品與訂單紀錄。",
+  missing: "找不到這個商品類別。", error: "無法刪除商品類別，請再試一次。"
+};
+const postMessages: Record<string, string> = {
+  deleted: "已刪除文章。", missing: "找不到這篇文章。", error: "無法刪除文章，請再試一次。"
+};
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string; category?: string; post?: string }> }) {
   await requireSiteAdmin();
-  const [{ carousel }, contents, categories, posts, slides] = await Promise.all([
+  const [{ carousel, category: categoryStatus, post: postStatus }, contents, categories, posts, slides] = await Promise.all([
     searchParams,
     prisma.siteContent.findMany({ where: { NOT: [paperArtPrefix, homeCarouselPrefix].map(prefix => ({ key: { startsWith: prefix } })) },
       orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
@@ -63,8 +73,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <HomeCarouselAdmin entries={slides} status={carousel} />
 
-        <section className="temple-card p-6">
+        <section id="categories-admin" className="temple-card scroll-mt-36 p-6">
           <h2 className="text-2xl font-black">商品類別管理</h2>
+          {categoryStatus && Object.hasOwn(categoryMessages, categoryStatus) && <p role="status" className="mt-2 text-sm">{categoryMessages[categoryStatus]}</p>}
           <p className="mt-2 text-sm leading-6 text-neutral-600">新增類別名稱、介紹、正方形圖片、商品內容介紹與購買連結。前台列表只會顯示圖片與商品名稱。</p>
           <form action={saveCategory} className="mt-5 grid gap-3 rounded-lg bg-temple-cream p-4 md:grid-cols-2">
             <Field name="name" label="類別名稱" />
@@ -85,17 +96,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <ImageField name="imageUrl" label="正方形圖片" defaultValue={category.imageUrl} />
                 <TextArea name="description" label="簡短介紹" defaultValue={category.description} />
                 <TextArea name="content" label="商品內容介紹" defaultValue={category.content} />
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <button className="btn-primary">儲存</button>
-                  <button formAction={deleteCategory} className="btn-secondary" type="submit">刪除</button>
+                  <ConfirmDeleteButton action={deleteCategory} name={category.name} />
                 </div>
               </form>
             ))}
           </div>
         </section>
 
-        <section className="temple-card p-6">
+        <section id="posts-admin" className="temple-card scroll-mt-36 p-6">
           <h2 className="text-2xl font-black">文章布告管理</h2>
+          {postStatus && Object.hasOwn(postMessages, postStatus) && <p role="status" className="mt-2 text-sm">{postMessages[postStatus]}</p>}
           <form action={savePost} className="mt-5 grid gap-3 rounded-lg bg-temple-cream p-4 md:grid-cols-2">
             <Field name="title" label="文章標題" />
             <Field name="slug" label="網址代稱" />
@@ -114,10 +126,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 <Field name="excerpt" label="摘要" defaultValue={post.excerpt} />
                 <ImageField name="coverUrl" label="封面" defaultValue={post.coverUrl} />
                 <TextArea name="content" label="內文" defaultValue={post.content} />
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="published" defaultChecked={post.published} /> 發布</label>
                   <button className="btn-primary">儲存</button>
-                  <button formAction={deletePost} className="btn-secondary" type="submit">刪除</button>
+                  <ConfirmDeleteButton action={deletePost} name={post.title} />
                 </div>
               </form>
             ))}

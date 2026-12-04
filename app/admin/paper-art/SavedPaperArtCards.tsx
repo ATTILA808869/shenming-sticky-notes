@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { maxPaperArtReclassify, paperArtCardCategoryLabels } from "@/lib/paper-art-card";
 import { cardPageSizes, getPaperArtCardPage, type CardCategoryFilter, type CardPageSize } from "@/lib/paper-art-card-list";
-import { reclassifyPaperArtCards } from "./actions";
+import { deletePaperArt, reclassifyPaperArtCards } from "./actions";
+import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
 import { cardImageBackground } from "./card-upload";
 import { CardCategoryOptions } from "./CardCategoryOptions";
 import { CardEntryForm, type SavedCard } from "./CardEntryForm";
@@ -132,7 +133,7 @@ export function SavedPaperArtCards({ cards }: { cards: SavedCard[] }) {
         <ul className="divide-y divide-orange-100 rounded-md border border-orange-100">
           {visible.map(card => (
             <li key={card.id} className="px-3 py-2">
-              <div className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_2.25rem_2.25rem] items-center gap-2">
                 <label className="grid cursor-pointer grid-cols-[auto_2.5rem_minmax(0,1fr)] items-center gap-2.5">
                   <input type="checkbox" aria-label={"選取 " + card.name} checked={checked.has(card.id)} onChange={event => setSelection(event.target.checked
                     ? [...selected, card.id] : selected.filter(id => id !== card.id))} />
@@ -151,6 +152,11 @@ export function SavedPaperArtCards({ cards }: { cards: SavedCard[] }) {
                   aria-expanded={editing === card.id} onClick={() => setEditing(editing === card.id ? undefined : card.id)}>
                   {editing === card.id ? <X size={16} aria-hidden="true" /> : <Pencil size={16} aria-hidden="true" />}
                 </button>
+                <form>
+                  <input type="hidden" name="id" value={card.id} />
+                  <input type="hidden" name="kind" value="card" />
+                  <ConfirmDeleteButton action={deletePaperArt} name={card.name} iconOnly />
+                </form>
               </div>
               {editing === card.id && <div className="mt-2">
                 <CardEntryForm key={card.id + ":" + card.name + ":" + (card.category ?? "") + ":" + card.published + ":" + (card.widthCm ?? "")} entry={card} />

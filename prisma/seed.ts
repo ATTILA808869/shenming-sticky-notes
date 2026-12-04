@@ -6,6 +6,10 @@ const img = (text: string, bg = "FFE2CF") =>
   `https://placehold.co/900x900/${bg}/2E2A27/png?text=${encodeURIComponent(text)}`;
 
 async function main() {
+  if (process.env.VERCEL_ENV === "production") {
+    console.log("Skipping sample content on the production site.");
+    return;
+  }
   await prisma.nezhaBillboard.createMany({
     skipDuplicates: true,
     data: [
@@ -13,18 +17,13 @@ async function main() {
       { id: "official-tee", title: "神明有在看文創 T-SHIRT", kind: "ad", targetUrl: "https://lin.ee/Po1DyM0", assetPath: "/images/shenming-watching-tee-01.jpg", sortOrder: 10, published: true }
     ]
   });
-  const existingCategories = await prisma.category.count();
-  if (existingCategories > 0) {
+  const [categoriesCount, contentsCount, postsCount, ordersCount] = await Promise.all([
+    prisma.category.count(), prisma.siteContent.count(), prisma.post.count(), prisma.order.count()
+  ]);
+  if (categoriesCount || contentsCount || postsCount || ordersCount) {
     console.log("Database already has content. Skipping seed.");
     return;
   }
-
-  await prisma.orderItem.deleteMany();
-  await prisma.order.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.post.deleteMany();
-  await prisma.category.deleteMany();
-  await prisma.siteContent.deleteMany();
 
   const categories = await Promise.all([
     prisma.category.create({

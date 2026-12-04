@@ -3,7 +3,10 @@ import { maxCarouselSlides } from "@/lib/home-carousel";
 import type { CarouselEntry } from "@/lib/home-carousel-data";
 import { CarouselSlideForm } from "./CarouselSlideForm";
 
-const statuses: Record<string, string> = { saved: "已儲存輪播圖片。", deleted: "已刪除輪播圖片。", error: "無法變更輪播圖片，請再試一次。" };
+const statuses: Record<string, string> = {
+  saved: "已儲存輪播圖片。", deleted: "已刪除輪播圖片。", hidden: "已從首頁移除，可重新勾選顯示。",
+  missing: "找不到這張輪播圖片。", error: "無法變更輪播圖片，請再試一次。"
+};
 
 export function HomeCarouselAdmin({ entries, status }: { entries: CarouselEntry[] | null; status?: string }) {
   const nextOrder = Math.min(999, Math.max(0, ...(entries ?? []).map(entry => entry.order)) + 10);

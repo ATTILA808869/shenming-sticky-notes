@@ -61,8 +61,18 @@ export async function saveCategory(formData: FormData) {
 
 export async function deleteCategory(formData: FormData) {
   await requireSiteAdmin();
-  await prisma.category.delete({ where: { id: text(formData, "id") } });
+  const id = text(formData, "id");
+  if (!id) redirect("/admin?category=missing#categories-admin");
+  let status: string;
+  try {
+    // The database would otherwise cascade this deletion to products and their order items.
+    const result = await prisma.category.deleteMany({ where: { id, products: { none: {} } } });
+    status = result.count ? "deleted" : (await prisma.category.findUnique({ where: { id }, select: { id: true } })) ? "in-use" : "missing";
+  } catch {
+    redirect("/admin?category=error#categories-admin");
+  }
   revalidatePath("/", "layout");
+  redirect(`/admin?category=${status}#categories-admin`);
 }
 
 export async function savePost(formData: FormData) {
@@ -85,9 +95,19 @@ export async function savePost(formData: FormData) {
 
 export async function deletePost(formData: FormData) {
   await requireSiteAdmin();
-  await prisma.post.delete({ where: { id: text(formData, "id") } });
+  const id = text(formData, "id");
+  if (!id) redirect("/admin?post=missing#posts-admin");
+  let removed = false;
+  try {
+    removed = (await prisma.post.deleteMany({ where: { id } })).count === 1;
+  } catch {
+    redirect("/admin?post=error#posts-admin");
+  }
+  revalidatePath("/");
   revalidatePath("/blog");
+  revalidatePath("/blog/[slug]", "page");
   revalidatePath("/admin");
+  redirect(`/admin?post=${removed ? "deleted" : "missing"}#posts-admin`);
 }
 
 export async function saveProduct(formData: FormData) {

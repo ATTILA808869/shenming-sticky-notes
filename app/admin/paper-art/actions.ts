@@ -58,6 +58,27 @@ export async function savePaperArt(form: FormData) {
   redirect(path + "?status=saved");
 }
 
+export async function deletePaperArt(form: FormData) {
+  await requireSiteAdmin("paper-art");
+  const id = form.get("id");
+  const kind = form.get("kind");
+  if (typeof id !== "string" || !id.startsWith(paperArtPrefix) || id.length > 150
+    || paperArtDefaultIds.some(defaultId => defaultId === id) || (kind !== "card" && kind !== "product")) {
+    redirect(path + "?status=not-found");
+  }
+  let removed = false;
+  try {
+    const row = await prisma.siteContent.findUnique({ where: { key: id }, select: { body: true } });
+    if (row && parsePaperArtEntry(row.body)?.kind === kind) {
+      const result = await prisma.siteContent.deleteMany({ where: { key: id, body: row.body } });
+      removed = result.count === 1;
+    }
+  } catch {
+    redirect(path + "?status=delete-error");
+  }
+  redirect(path + (removed ? "?status=deleted" : "?status=not-found"));
+}
+
 const batchCard = z.object({
   uploadId: z.string().uuid(),
   name: z.string().trim().min(1).max(100),

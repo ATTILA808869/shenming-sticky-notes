@@ -1,10 +1,11 @@
 import { BatchCardUpload } from "./BatchCardUpload";
 import { CardEntryForm } from "./CardEntryForm";
 import { SavedPaperArtCards } from "./SavedPaperArtCards";
-import { getPaperArtEntries, paperArtModels } from "@/lib/paper-art";
+import { getPaperArtEntries, paperArtDefaultIds, paperArtModels } from "@/lib/paper-art";
 import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "../AdminHeader";
-import { savePaperArt } from "./actions";
+import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
+import { deletePaperArt, savePaperArt } from "./actions";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -28,13 +29,21 @@ function ProductForm({ entry }: { entry?: Product }) {
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" name="published" defaultChecked={entry?.published ?? false} /> 顯示於前台試搭頁
       </label>
-      <button className="btn-primary w-fit">{entry ? "儲存變更" : "新增"}</button>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-primary w-fit">{entry ? "儲存變更" : "新增"}</button>
+        {entry && !paperArtDefaultIds.some(id => id === entry.id) && (
+          <ConfirmDeleteButton action={deletePaperArt} name={entry.name} />
+        )}
+      </div>
     </form>
   );
 }
 
 const messages: Record<string, string> = {
   saved: "已儲存。",
+  deleted: "已刪除，前台試搭頁不再顯示。",
+  "not-found": "找不到可刪除的項目，請重新整理後再試。",
+  "delete-error": "無法刪除，請稍後再試。",
   invalid: "請確認名稱、圖卡分類、圖片格式及尺寸。",
   reclassified: "已更新所選圖卡的分類，上架狀態不變。",
   "invalid-category": "請選擇有效的圖卡和分類。",

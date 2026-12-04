@@ -50,13 +50,25 @@ export async function saveCarouselSlide(_error: string, form: FormData) {
 export async function deleteCarouselSlide(form: FormData) {
   await requireSiteAdmin();
   const id = value(form, "id");
-  if (!carouselId.test(id) || defaultCarouselSlides.some(slide => slide.id === id)) redirect(returnToCarousel("error"));
+  if (!carouselId.test(id)) redirect(returnToCarousel("error"));
+  const key = homeCarouselPrefix + id;
+  const original = defaultCarouselSlides.findIndex(slide => slide.id === id);
+  let changed = false;
   try {
-    await prisma.siteContent.deleteMany({ where: { key: homeCarouselPrefix + id } });
+    if (original !== -1) {
+      const row = await prisma.siteContent.findUnique({ where: { key }, select: { body: true } });
+      const settings = row && parseCarouselSettings(row.body);
+      const body = JSON.stringify({ order: (original + 1) * 10, uploaded: false, ...settings, visible: false });
+      await prisma.siteContent.upsert({ where: { key }, update: { body },
+        create: { key, title: defaultCarouselSlides[original].alt, subtitle: defaultCarouselSlides[original].href, body } });
+      changed = true;
+    } else {
+      changed = (await prisma.siteContent.deleteMany({ where: { key } })).count === 1;
+    }
   } catch {
     redirect(returnToCarousel("error"));
   }
   revalidatePath("/");
   revalidatePath("/admin");
-  redirect(returnToCarousel("deleted"));
+  redirect(returnToCarousel(!changed ? "missing" : original === -1 ? "deleted" : "hidden"));
 }
