@@ -4,11 +4,12 @@ import { BrandLink, PageIntro } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import { brand, brandMedia } from "@/lib/brand-config";
 import { getContactContent } from "@/lib/storefront-data";
+import { getShopLink } from "@/lib/shop-link";
 
 export const metadata: Metadata = { title: "聯絡合作", alternates: { canonical: "/contact" } };
 
 export default async function ContactPage() {
-  const contact = await getContactContent();
+  const [contact, shopUrl] = await Promise.all([getContactContent(), getShopLink()]);
   return <main className="container brand-page">
     <PageIntro title={contact?.title || "聯絡與商務合作"} subtitle={contact?.subtitle} />
     <div className="brand-grid brand-grid-three brand-contact-grid">
@@ -18,7 +19,7 @@ export default async function ContactPage() {
       </article>
       <article><ShoppingBag size={23} aria-hidden="true" className="text-temple-red" />
         <h2 className="text-xl font-black">商品購買</h2><p>神明便利貼官方賣場。</p>
-        <BrandLink href={brand.shopee}>蝦皮賣場</BrandLink>
+        <BrandLink href={shopUrl}>蝦皮賣場</BrandLink>
       </article>
       <article><MessageCircle size={23} aria-hidden="true" className="text-temple-red" />
         <h2 className="text-xl font-black">品牌社群</h2><p>最新商品與品牌消息。</p>
@@ -34,7 +35,7 @@ export default async function ContactPage() {
           <a href={brand.line} target="_blank" rel="noopener noreferrer" aria-label="加入官方 LINE">
             <BrandVisual src={brandMedia.lineQr} alt="神明便利貼官方 LINE QR Code" className="aspect-square max-w-40 rounded-lg bg-white" sizes="160px" />
           </a>
-          <a href={brand.shopee} target="_blank" rel="noopener noreferrer" aria-label="前往蝦皮賣場">
+          <a href={shopUrl} target="_blank" rel="noopener noreferrer" aria-label="前往蝦皮賣場">
             <BrandVisual src={brandMedia.shopee} alt="神明便利貼蝦皮賣場" className="aspect-square max-w-40 rounded-lg" sizes="160px" />
           </a>
         </div>

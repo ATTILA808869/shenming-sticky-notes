@@ -10,7 +10,7 @@ import { brand, brandNavigation } from "@/lib/brand-config";
 const icons = { home: House, shop: ShoppingBag, paper: Layers3, news: Newspaper, external: ArrowUpRight };
 type NavItem = typeof brandNavigation[number];
 
-export function BrandNavigation() {
+export function BrandNavigation({ shopUrl }: { shopUrl: string }) {
   const pathname = usePathname();
   const [openOn, setOpenOn] = useState<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -31,7 +31,7 @@ export function BrandNavigation() {
     const Icon = compact && item.icon in icons ? icons[item.icon as keyof typeof icons] : null;
     const label = <>{Icon && <Icon size={19} aria-hidden="true" />}{compact ? item.short : item.label}</>;
     const props = { className: `brand-nav-link${item.icon === "external" && !compact ? " brand-shop-link" : ""}`, onClick: () => setOpenOn(null) };
-    if (item.icon === "external") return <a key={item.href} {...props} href={item.href} target="_blank" rel="noopener noreferrer">
+    if (item.icon === "external") return <a key={item.href} {...props} href={shopUrl} target="_blank" rel="noopener noreferrer">
       {label}{!compact && <ArrowUpRight size={15} aria-hidden="true" />}
     </a>;
     if (item.icon === "paper") return <a key={item.href} {...props} href={item.href} aria-current={active ? "page" : undefined}>{label}</a>;

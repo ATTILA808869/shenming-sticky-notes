@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BrandNavigation } from "@/components/BrandNavigation";
 import { SiteTrafficTracker } from "@/components/SiteTrafficTracker";
 import { brand, brandNavigation } from "@/lib/brand-config";
+import { getShopLink } from "@/lib/shop-link";
 import "../public/brand.css";
 import "./globals.css";
 
@@ -46,11 +47,12 @@ export const metadata: Metadata = {
   }
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const shopUrl = await getShopLink();
   return (
     <html lang="zh-Hant">
       <body className="min-h-screen antialiased">
-        <BrandNavigation />
+        <BrandNavigation shopUrl={shopUrl} />
         <div id="site-content" tabIndex={-1}>{children}</div>
         <footer className="brand-footer">
           <div className="container brand-footer-grid">
@@ -71,7 +73,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <div className="brand-footer-links">
                 <a href={brand.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
                 <a href={brand.line} target="_blank" rel="noopener noreferrer">官方 LINE {brand.lineId}</a>
-                <a href={brand.shopee} target="_blank" rel="noopener noreferrer">蝦皮賣場</a>
+                <a href={shopUrl} target="_blank" rel="noopener noreferrer">蝦皮賣場</a>
               </div>
               <p>客服時間：{brand.lineHours}</p>
               <p><a href={"mailto:" + brand.email}>{brand.email}</a></p>

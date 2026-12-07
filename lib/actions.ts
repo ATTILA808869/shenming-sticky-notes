@@ -8,6 +8,7 @@ import { slugify } from "@/lib/format";
 import { homeCarouselPrefix } from "@/lib/home-carousel";
 import { paperArtPrefix } from "@/lib/paper-art";
 import { requireSiteAdmin } from "@/lib/site-admin";
+import { parseShopLink, shopLinkKey } from "@/lib/shop-link";
 
 const text = (formData: FormData, key: string) => String(formData.get(key) ?? "").trim();
 const int = (formData: FormData, key: string) => Number.parseInt(text(formData, key) || "0", 10);
@@ -19,7 +20,7 @@ const maybeInt = (formData: FormData, key: string) => {
 export async function updateSiteContent(formData: FormData) {
   await requireSiteAdmin();
   const key = text(formData, "key");
-  if (key.startsWith(paperArtPrefix) || key.startsWith(homeCarouselPrefix)) throw new Error("Invalid site content key");
+  if (key === shopLinkKey || key.startsWith(paperArtPrefix) || key.startsWith(homeCarouselPrefix)) throw new Error("Invalid site content key");
   await prisma.siteContent.upsert({
     where: { key },
     update: {
@@ -40,6 +41,25 @@ export async function updateSiteContent(formData: FormData) {
   revalidatePath("/about");
   revalidatePath("/contact");
   revalidatePath("/admin");
+}
+
+export async function saveShopLink(formData: FormData) {
+  await requireSiteAdmin();
+  const value = formData.get("shopUrl");
+  const href = typeof value === "string" && parseShopLink(value);
+  if (!href) redirect("/admin?shop=invalid#shop-settings");
+  try {
+    await prisma.siteContent.upsert({
+      where: { key: shopLinkKey },
+      create: { key: shopLinkKey, title: "蝦皮賣場連結", body: href },
+      update: { body: href }
+    });
+  } catch {
+    redirect("/admin?shop=error#shop-settings");
+  }
+  revalidatePath("/", "layout");
+  revalidatePath("/paper-art");
+  redirect("/admin?shop=saved#shop-settings");
 }
 
 export async function saveCategory(formData: FormData) {

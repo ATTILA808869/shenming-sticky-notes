@@ -1,4 +1,5 @@
-import { deleteCategory, deletePost, saveCategory, savePost, updateSiteContent } from "@/lib/actions";
+import { deleteCategory, deletePost, saveCategory, savePost, saveShopLink, updateSiteContent } from "@/lib/actions";
+import { ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { ImageField } from "@/components/ImageField";
 import { demoCategories, demoContents, demoPosts } from "@/lib/demo-data";
@@ -6,6 +7,7 @@ import { paperArtPrefix } from "@/lib/paper-art";
 import { homeCarouselPrefix } from "@/lib/home-carousel";
 import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { requireSiteAdmin } from "@/lib/site-admin";
+import { getShopLink, shopLinkKey } from "@/lib/shop-link";
 import { AdminHeader } from "./AdminHeader";
 import { HomeCarouselAdmin } from "./HomeCarouselAdmin";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
@@ -38,16 +40,22 @@ const categoryMessages: Record<string, string> = {
 const postMessages: Record<string, string> = {
   deleted: "已刪除文章。", missing: "找不到這篇文章。", error: "無法刪除文章，請再試一次。"
 };
+const shopMessages: Record<string, string> = {
+  saved: "已更新蝦皮賣場連結。",
+  invalid: "請輸入有效的 HTTPS 網址。",
+  error: "連結未儲存，請稍後再試。"
+};
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string; category?: string; post?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string; category?: string; post?: string; shop?: string }> }) {
   await requireSiteAdmin();
-  const [{ carousel, category: categoryStatus, post: postStatus }, contents, categories, posts, slides] = await Promise.all([
+  const [{ carousel, category: categoryStatus, post: postStatus, shop: shopStatus }, contents, categories, posts, slides, shopUrl] = await Promise.all([
     searchParams,
-    prisma.siteContent.findMany({ where: { NOT: [paperArtPrefix, homeCarouselPrefix].map(prefix => ({ key: { startsWith: prefix } })) },
+    prisma.siteContent.findMany({ where: { key: { not: shopLinkKey }, NOT: [paperArtPrefix, homeCarouselPrefix].map(prefix => ({ key: { startsWith: prefix } })) },
       orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
     prisma.category.findMany({ orderBy: { createdAt: "asc" } }).catch(() => demoCategories),
     prisma.post.findMany({ orderBy: { updatedAt: "desc" } }).catch(() => demoPosts),
-    getCarouselEntries(true).catch(() => null)
+    getCarouselEntries(true).catch(() => null),
+    getShopLink()
   ]);
 
   return (
@@ -57,6 +65,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="grid gap-8">
         <section className="temple-card p-6">
           <h2 className="text-2xl font-black">網站內容</h2>
+          <form id="shop-settings" action={saveShopLink} className="mt-5 grid scroll-mt-36 gap-3 rounded-lg border border-orange-100 p-4">
+            <label className="grid min-w-0 max-w-2xl gap-2 text-sm font-semibold">
+              蝦皮賣場網址
+              <input key={shopUrl} name="shopUrl" type="url" inputMode="url" className="input"
+                required maxLength={2048} defaultValue={shopUrl} />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-primary">儲存賣場連結</button>
+              <a className="btn-secondary" href={shopUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={15} aria-hidden="true" />開啟目前賣場
+              </a>
+            </div>
+            {shopStatus && Object.hasOwn(shopMessages, shopStatus) && <p role={shopStatus === "saved" ? "status" : "alert"}
+              className={shopStatus === "saved" ? "text-sm text-emerald-800" : "text-sm text-red-700"}>{shopMessages[shopStatus]}</p>}
+          </form>
           <div className="mt-5 grid gap-5 lg:grid-cols-3">
             {contents.map((content) => (
               <form key={content.id} action={updateSiteContent} className="grid gap-3 rounded-lg border border-orange-100 p-4">
