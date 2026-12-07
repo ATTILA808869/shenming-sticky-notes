@@ -24,6 +24,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.8
     },
+    ...["/categories/spring", "/categories/apparel", "/paper-art"].map(path => ({
+      url: baseUrl + path, changeFrequency: "monthly" as const, priority: 0.7
+    })),
     {
       url: `${baseUrl}/contact`,
       changeFrequency: "monthly",

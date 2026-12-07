@@ -1,27 +1,26 @@
-import Image from "next/image";
-import Link from "next/link";
+import type { Metadata } from "next";
+import { BrandLink, PageIntro } from "@/components/BrandContent";
+import { BrandVisual } from "@/components/BrandVisual";
+import { brand } from "@/lib/brand-config";
 import { getAboutContent } from "@/lib/storefront-data";
+
+export const metadata: Metadata = { title: "關於品牌", alternates: { canonical: "/about" } };
 
 export default async function AboutPage() {
   const about = await getAboutContent();
-  return (
-    <main className="container grid gap-8 py-8 sm:py-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
-      <div className="relative mx-auto aspect-[4/5] w-full max-w-[460px] overflow-hidden rounded-lg border border-orange-100 bg-white shadow-soft lg:max-w-none">
-        <Image src={about?.imageUrl ?? "https://placehold.co/900x900/FFF8ED/2E2A27/png?text=關於我們"} alt="關於神明便利貼" fill className="object-cover" />
-      </div>
-      <article className="self-center">
-        <h1 className="mt-2 text-4xl font-black leading-tight md:text-5xl">{about?.title ?? "關於神明便利貼"}</h1>
-        <p className="mt-4 text-lg font-semibold leading-8 text-neutral-700 sm:text-xl">{about?.subtitle}</p>
-        <div className="mt-5 whitespace-pre-line text-base leading-8 text-neutral-600 sm:mt-6 sm:text-lg sm:leading-9">{about?.body}</div>
-        <div className="mt-6 grid gap-3 sm:flex sm:flex-wrap">
-          <Link href="https://www.instagram.com/shenming_note/" target="_blank" rel="noopener noreferrer" className="btn-primary py-3">
-            前往神明便利貼IG
-          </Link>
-          <Link href="https://www.instagram.com/chen.chen.star/" target="_blank" rel="noopener noreferrer" className="btn-secondary py-3">
-            前往溱鋐設計IG
-          </Link>
+  const title = about?.title || "關於神明便利貼";
+  return <main className="container brand-page">
+    <PageIntro title={title} subtitle={about?.subtitle} />
+    <section className="brand-detail">
+      <BrandVisual src={about?.imageUrl} fallback={brand.logo} alt={title} className="brand-detail-art" priority />
+      <div className="brand-detail-copy">
+        <h2>讓信仰圍繞在你的生活。</h2>
+        {about?.body && <p className="whitespace-pre-line">{about.body}</p>}
+        <div className="flex flex-wrap gap-2">
+          <BrandLink href={brand.instagram}>神明便利貼 Instagram</BrandLink>
+          <BrandLink href={brand.designInstagram} variant="secondary">溱鋐設計 Instagram</BrandLink>
         </div>
-      </article>
-    </main>
-  );
+      </div>
+    </section>
+  </main>;
 }

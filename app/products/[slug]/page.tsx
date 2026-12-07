@@ -1,84 +1,55 @@
-import Image from "next/image";
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Star } from "lucide-react";
+import { cache } from "react";
+import { BrandLink, BrandSectionTitle, PageIntro } from "@/components/BrandContent";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductGallery } from "@/components/ProductGallery";
 import { currency, splitList } from "@/lib/format";
 import { getProductBySlug, getRelatedProducts } from "@/lib/storefront-data";
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+const productBySlug = cache(getProductBySlug);
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await productBySlug(slug);
+  if (!product) return {};
+  return { title: product.name, description: product.description, alternates: { canonical: `/products/${slug}` } };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { slug } = await params;
+  const product = await productBySlug(slug);
   if (!product) notFound();
-
-  const images = splitList(product.images);
+  const images = splitList(product.images).map((src, i) => ({ src, alt: product.name + " · " + (i + 1) }));
   const tags = splitList(product.tags);
+  const specs = splitList(product.specs);
   const related = await getRelatedProducts(product.categoryId, product.id);
-
-  return (
-    <main className="container py-12">
-      <section className="grid gap-10 lg:grid-cols-[1fr_0.9fr]">
-        <div className="grid gap-4">
-          <div className="relative aspect-square overflow-hidden rounded-lg border border-orange-100 bg-white shadow-soft">
-            <Image
-              src={images[0] ?? "https://placehold.co/900x900/FFE2CF/2E2A27/png?text=Product"}
-              alt={product.name}
-              fill
-              priority
-              className="object-cover"
-            />
-          </div>
-          <div className="grid grid-cols-4 gap-3">
-            {images.slice(0, 4).map((image) => (
-              <div key={image} className="relative aspect-square overflow-hidden rounded-md border border-orange-100 bg-white">
-                <Image src={image} alt={product.name} fill className="object-cover" />
-              </div>
-            ))}
-          </div>
+  return <main className="container brand-page">
+    <PageIntro title={product.name} parent={{ label: product.category.name, href: `/categories/${product.category.slug}` }} />
+    <section className="brand-detail">
+      <ProductGallery images={images} title={product.name} />
+      <section className="brand-detail-copy">
+        {!!tags.length && <ul className="flex flex-wrap gap-2">{tags.map(tag => <li key={tag} className="rounded-md border border-orange-200 px-2 py-1 text-sm">{tag}</li>)}</ul>}
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="inline-flex items-center gap-1"><Star size={16} aria-hidden="true" />{product.rating.toFixed(1)}</span>
+          <span>已售 {product.soldCount.toLocaleString("zh-TW")}</span>
         </div>
-
-        <section className="temple-card self-start p-6">
-          <div className="flex flex-wrap gap-2">
-            {tags.map((tag) => (
-              <span key={tag} className="rounded-sm border border-red-100 px-2 py-1 text-xs font-bold text-temple-red">
-                {tag}
-              </span>
-            ))}
-          </div>
-          <h1 className="mt-4 text-3xl font-black leading-tight md:text-4xl">{product.name}</h1>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-neutral-600">
-            <span className="flex items-center gap-1 text-temple-gold">
-              <Star size={16} fill="currentColor" /> {product.rating.toFixed(1)}
-            </span>
-            <span>已售 {product.soldCount.toLocaleString("zh-TW")}</span>
-            <span>{product.category.name}</span>
-          </div>
-          <div className="mt-6 rounded-lg bg-temple-cream p-5">
-            <span className="text-3xl font-black text-temple-red">{currency(product.salePrice ?? product.price)}</span>
-            {product.salePrice ? <span className="ml-3 text-neutral-400 line-through">{currency(product.price)}</span> : null}
-          </div>
-          <p className="mt-6 leading-8 text-neutral-700">{product.description}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/contact" className="btn-primary py-3">
-              聯絡我們了解更多
-            </Link>
-            <Link href="/categories" className="btn-secondary py-3">
-              返回商品類別
-            </Link>
-          </div>
-        </section>
+        <div className="text-3xl font-black text-temple-red">{currency(product.salePrice ?? product.price)}
+          {product.salePrice !== null && <s className="ml-3 text-sm text-neutral-600">{currency(product.price)}</s>}
+        </div>
+        <p className="whitespace-pre-line">{product.description}</p>
+        {!!specs.length && <dl><dt className="font-bold">商品規格</dt><dd>{specs.join("、")}</dd></dl>}
+        <div className="flex flex-wrap gap-2">
+          <BrandLink href={product.category.purchaseUrl || "/contact"}>{product.category.purchaseUrl ? "前往購買" : "聯絡我們了解更多"}</BrandLink>
+          <BrandLink href="/categories" variant="secondary">返回商品類別</BrandLink>
+        </div>
       </section>
-
-      {related.length > 0 ? (
-        <section className="mt-16">
-          <h2 className="mb-6 text-2xl font-black">同分類推薦</h2>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {related.map((item) => (
-              <ProductCard key={item.id} product={item} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </main>
-  );
+    </section>
+    {!!related.length && <section className="brand-section">
+      <BrandSectionTitle title="同分類推薦" />
+      <div className="brand-grid lg:grid-cols-4">{related.map(item => <ProductCard key={item.id} product={item} />)}</div>
+    </section>}
+  </main>;
 }

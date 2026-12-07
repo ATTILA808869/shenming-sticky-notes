@@ -1,39 +1,60 @@
-import Image from "next/image";
-import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
+import { BrandLink, BrandSectionTitle, EditorialCard, PageIntro } from "@/components/BrandContent";
+import { ProductGallery } from "@/components/ProductGallery";
+import { brand, brandMedia, collections } from "@/lib/brand-config";
+import { splitList } from "@/lib/format";
 import { getCategoryBySlug } from "@/lib/storefront-data";
 
-export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const category = await getCategoryBySlug(slug);
-  if (!category) notFound();
+const parent = { label: "文創商品", href: "/categories" };
+const categoryBySlug = cache(getCategoryBySlug);
+type Props = { params: Promise<{ slug: string }> };
+function collection(slug: string) {
+  return slug === "spring" || slug === "apparel" ? collections[slug] : undefined;
+}
 
-  return (
-    <main className="container py-8 sm:py-12">
-      <section className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
-        <div className="relative mx-auto aspect-square w-full max-w-[560px] overflow-hidden rounded-lg border border-orange-100 bg-white shadow-soft lg:max-w-none">
-          <Image
-            src={category.imageUrl ?? "https://placehold.co/900x900/FFF1B8/2E2A27/png?text=Category"}
-            alt={category.name}
-            fill
-            priority
-            className="object-cover"
-          />
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const category = await categoryBySlug(slug);
+  const extra = collection(slug);
+  if (!category && !extra) return {};
+  return { title: category?.name ?? extra?.title, description: category?.description ?? extra?.description,
+    alternates: { canonical: `/categories/${slug}` } };
+}
+
+export default async function CategoryPage({ params }: Props) {
+  const { slug } = await params;
+  const category = await categoryBySlug(slug);
+  const extra = collection(slug);
+  if (!category && !extra) notFound();
+  const title = category?.name ?? extra!.title;
+  const description = category?.description ?? extra?.description;
+  const images = category?.imageUrl ? [{ src: category.imageUrl, alt: title }]
+    : extra === collections.apparel ? brandMedia.apparel
+      : extra?.image ? [{ src: extra.image, alt: title }] : [];
+  const purchase = category?.purchaseUrl || (extra === collections.apparel ? brand.apparelOrder : null);
+  return <main className="container brand-page">
+    <PageIntro title={title} subtitle="神明便利貼原創文創" parent={parent} />
+    <section className="brand-detail">
+      <ProductGallery images={images} title={title} />
+      <div className="brand-detail-copy">
+        {description && <h2>{description}</h2>}
+        {category?.content && <p className="whitespace-pre-line">{category.content}</p>}
+        {extra === collections.apparel && !category?.content && <p>不能做壞事要乖乖，因為「神明有在看」。</p>}
+        {extra === collections.spring && !category?.imageUrl && !extra.image && <p>正式商品圖及購買連結待公布。</p>}
+        <div className="flex flex-wrap gap-2">
+          {purchase ? <BrandLink href={purchase}>{extra === collections.apparel ? "至 LINE 預購" : "前往購買"}</BrandLink>
+            : <BrandLink href="/contact">聯絡詢問</BrandLink>}
+          <BrandLink href="/categories" variant="secondary">返回文創商品</BrandLink>
         </div>
-        <article className="self-center">
-          <p className="text-sm font-black text-temple-red">Category</p>
-          <h1 className="mt-2 text-4xl font-black leading-tight md:text-5xl">{category.name}</h1>
-          {category.description ? <p className="mt-4 text-lg font-semibold leading-8 text-neutral-700 sm:text-xl">{category.description}</p> : null}
-          {category.content ? <div className="mt-5 whitespace-pre-line text-base leading-8 text-neutral-600 sm:mt-6 sm:text-lg sm:leading-9">{category.content}</div> : null}
-          {category.purchaseUrl ? (
-            <Link href={category.purchaseUrl} target="_blank" rel="noopener noreferrer" className="btn-primary mt-8 w-full py-3 sm:w-fit">
-              前往購買
-              <ExternalLink size={18} />
-            </Link>
-          ) : null}
-        </article>
-      </section>
-    </main>
-  );
+      </div>
+    </section>
+    {!!category?.products.length && <section className="brand-section">
+      <BrandSectionTitle title="分類商品" />
+      <div className="brand-grid brand-grid-three">{category.products.map(product => <EditorialCard key={product.id}
+        href={`/products/${product.slug}`} title={product.name} summary={product.description}
+        image={splitList(product.images)[0]} label="查看商品" />)}</div>
+    </section>}
+  </main>;
 }

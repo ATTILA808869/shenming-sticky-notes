@@ -1,0 +1,51 @@
+:root{
+  --brand-red:#b92d28;--brand-red-dark:#99241e;--brand-ink:#34251f;--brand-muted:#72574b;
+  --brand-cream:#fffaf0;--brand-surface:#fffdf8;--brand-gold:#f6c45d;--brand-line:#ecdfcd;
+  --brand-green:#276b5c;--brand-mint:#e1eee4;--brand-pink:#f8e0df;--brand-yellow:#f9e9ba;
+  --brand-width:1260px;--brand-gutter:14px;--brand-mobile-bar:62px;
+  --brand-font:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+.brand-shell{margin-inline:auto;width:100%;max-width:var(--brand-width);padding-inline:var(--brand-gutter);box-sizing:border-box}
+.brand-header{position:sticky;top:0;z-index:30;background:var(--brand-surface);border-bottom:1px solid var(--brand-line)}
+.brand-strip{margin:0;padding:6px var(--brand-gutter);text-align:center;background:var(--brand-red-dark);color:white;font-size:12px;line-height:1.5}
+.brand-header-inner{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand-wordmark{display:inline-flex;align-items:center;gap:9px;color:var(--brand-red-dark);text-decoration:none;line-height:1.2;min-height:44px}
+.brand-wordmark img{display:block;width:40px;height:40px;object-fit:contain;border-radius:6px}
+.brand-wordmark strong,.brand-wordmark small{display:block}
+.brand-wordmark strong{font-size:20px;font-weight:900}
+.brand-wordmark small{margin-top:4px;font-size:9px;font-weight:800;text-transform:uppercase}
+.brand-desktop-nav{display:none;align-items:center;gap:clamp(9px,1.4vw,22px)}
+.brand-nav-link{min-height:44px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:14px;font-weight:750;color:var(--brand-ink)}
+.brand-nav-link[aria-current=page]{color:var(--brand-red);font-weight:900}
+.brand-desktop-nav .brand-nav-link[aria-current=page]{box-shadow:inset 0 -2px var(--brand-red)}
+.brand-shop-link{padding:0 12px;border-radius:8px;background:var(--brand-red);color:white;white-space:nowrap}
+.brand-shop-link:hover{background:var(--brand-red-dark);color:white}
+.brand-menu-button{display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent;color:var(--brand-red);cursor:pointer;padding:0}
+.brand-mobile-menu{border-top:1px solid var(--brand-line);max-height:65vh;overflow:auto}
+.brand-mobile-menu[hidden]{display:none}
+.brand-mobile-menu>div{display:grid;gap:0 12px;grid-template-columns:repeat(2,minmax(0,1fr));padding-block:8px 12px}
+.brand-mobile-menu .brand-shop-link{justify-self:start}
+.brand-bottom-nav{box-sizing:border-box;display:grid;position:fixed;inset:auto 0 0;z-index:28;min-height:calc(var(--brand-mobile-bar) + env(safe-area-inset-bottom));grid-template-columns:repeat(5,minmax(0,1fr));padding:3px 5px env(safe-area-inset-bottom);border-top:1px solid var(--brand-line);background:var(--brand-surface)}
+.brand-bottom-nav .brand-nav-link{min-height:52px;display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:11px;font-weight:750;text-align:center}
+.brand-bottom-nav .brand-nav-link[aria-current=page]{background:#faeeeb;border-radius:8px}
+.brand-bottom-nav svg{flex:none}
+.brand-skip{position:fixed;z-index:80;top:4px;left:8px;padding:10px 16px;border-radius:8px;background:var(--brand-ink);color:white;transform:translateY(-120%)}
+.brand-skip:focus{transform:none}
+.brand-header :focus-visible,.brand-bottom-nav :focus-visible,.brand-action:focus-visible{outline:2px solid var(--brand-green);outline-offset:3px}
+.brand-footer{margin-top:56px;background:#7f2b24;color:#fffaef}
+.brand-footer a{color:inherit;text-decoration:none}
+.brand-footer a:hover{text-decoration:underline}
+.brand-footer-grid{display:grid;gap:24px;padding-block:30px;line-height:1.65}
+.brand-footer h2{margin:0 0 10px;font-size:16px;font-weight:850}
+.brand-footer p{margin:6px 0;font-size:13px}
+.brand-footer .brand-wordmark{color:#fffaef}
+.brand-footer-links{display:flex;flex-wrap:wrap;gap:5px 17px;font-size:14px}
+.brand-footer-copy{border-top:1px solid #a6574c;text-align:center;padding-block:12px;font-size:12px;line-height:1.65}
+@media(min-width:640px){:root{--brand-gutter:18px}.brand-footer-grid{grid-template-columns:1.1fr .9fr}.brand-wordmark strong{font-size:22px}}
+@media(min-width:1000px){
+  :root{--brand-gutter:30px}
+  .brand-header-inner{min-height:78px}.brand-wordmark img{width:46px;height:46px}
+  .brand-desktop-nav{display:flex}.brand-mobile-menu,.brand-menu-button,.brand-bottom-nav{display:none}
+  .brand-footer-grid{grid-template-columns:1.1fr 1fr 1fr}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}

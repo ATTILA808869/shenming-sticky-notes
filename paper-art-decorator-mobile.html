@@ -500,6 +500,7 @@ exportActions.append(save);
 exportStatus.id='export-status';
 exportStatus.setAttribute('role','status');
 exportActions.after(exportStatus);
+if(document.body.classList.contains('paper-studio'))el('stage').append(exportActions,exportStatus);
 save.disabled=true;
 if(isOfficial){
  const watermark=new Image();

@@ -1,0 +1,69 @@
+body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var(--brand-cream);color:var(--brand-ink);font:16px/1.55 var(--brand-font)}
+.paper-studio a{color:inherit}
+.paper-studio .brand-wordmark,.paper-studio .brand-menu-button{color:var(--brand-red-dark)}
+.paper-studio .brand-footer .brand-wordmark,.paper-studio .brand-shop-link,.paper-studio .brand-skip{color:white}
+.paper-studio .brand-nav-link[aria-current=page]{color:var(--brand-red-dark)}
+.studio-menu summary{list-style:none}
+.studio-menu summary::-webkit-details-marker{display:none}
+.studio-menu .brand-mobile-menu{position:absolute;inset:100% 0 auto;background:var(--brand-surface)}
+.studio-main{padding-block:18px 10px;scroll-margin-top:94px}
+.studio-crumb{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--brand-muted);margin-bottom:12px}
+.studio-intro{border-radius:14px;background:#f7e7c8;padding:16px 20px;margin-bottom:16px}
+.studio-intro h1{font-size:29px;line-height:1.2;color:var(--brand-red-dark);margin:0}
+.studio-intro p{margin:4px 0 0;color:var(--brand-muted)}
+.paper-workbench{display:grid;gap:10px;align-items:start;min-width:0}
+.paper-studio #asset-panel,.paper-studio #workspace{display:contents}
+.paper-workbench>label,.paper-studio #own-art,.paper-studio #official-cards,.paper-studio #edit,.paper-studio #stage{box-sizing:border-box;min-width:0;margin:0;padding:10px;border:1px solid var(--brand-line);border-radius:8px;background:var(--brand-surface)}
+.paper-workbench>label{order:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:750}
+.paper-workbench>label select{flex:1;min-width:90px}
+.paper-studio #stage{order:1;position:relative;top:auto;z-index:auto}
+.paper-studio #own-art,.paper-studio #official-cards,.paper-studio #catalog-status{order:3}
+.paper-studio #edit{order:4}
+.paper-studio #export-actions,.paper-studio #export-status{order:5}
+.paper-studio legend{color:var(--brand-green);font-weight:850;padding:0 4px}
+.paper-studio .hint,.paper-studio #card-results,.paper-studio #export-status,.paper-studio #export-preview p{color:var(--brand-muted)}
+.paper-studio .hint{font-size:13px}
+.paper-studio button,.paper-studio select,.paper-studio #card-search,.paper-studio #card-page{color:var(--brand-ink);background:#fffdf8;border:1px solid var(--brand-line);border-radius:7px;color-scheme:light;min-height:42px}
+.paper-studio button{cursor:pointer}
+.paper-studio button:hover:not(:disabled){border-color:#ad865c;background:#fbf2e2}
+.paper-studio button:focus-visible,.paper-studio select:focus-visible,.paper-studio input:focus-visible,.paper-studio a:focus-visible{outline:2px solid var(--brand-green);outline-offset:2px}
+.paper-studio #card-search::placeholder{color:var(--brand-muted)}
+.paper-studio #card-filters [aria-pressed=true],.paper-studio #mobile-panels [aria-pressed=true]{background:var(--brand-mint);color:#174e42;border-color:#90b7a3}
+.paper-studio #card-list button{border:1px solid var(--brand-line);margin:0;min-height:92px}
+.paper-studio #card-list button[aria-pressed=true]{border-color:var(--brand-green)}
+.paper-studio #card-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.paper-studio #card-list img{width:54px;height:54px}
+.paper-studio #card-list button{width:100%;min-width:0;font-size:13px;padding:5px}
+.paper-studio input,.paper-studio select{max-width:100%;accent-color:var(--brand-green)}
+.paper-studio #stage canvas{height:clamp(230px,42svh,440px);min-height:0;margin:0 0 8px;background:#eee7da;border:1px solid var(--brand-line);box-sizing:border-box}
+.paper-studio #views{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.paper-studio #views button{margin:0;padding:4px 2px;font-size:13px}
+.paper-studio #mobile-panels button{padding-inline:3px}
+.paper-studio #edit label{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:7px;margin:3px 0;min-height:34px;align-items:center}
+.paper-studio #edit label.roll-control{grid-template-columns:3rem minmax(0,1fr) 2.5rem}
+.paper-studio #edit input,.paper-studio #edit select{box-sizing:border-box;width:100%;min-width:0}
+.paper-studio #save{background:var(--brand-green);color:white;border-color:var(--brand-green)}
+.paper-studio #stage #export-actions{margin-top:7px}
+.paper-studio #stage #export-actions button{margin:0}
+.paper-studio #save:hover:not(:disabled){background:#1d5448}
+.paper-studio #export-preview{background:var(--brand-surface);color:var(--brand-ink);border-color:var(--brand-line)}
+.paper-studio #export-preview img{background:#eee7da}
+.paper-studio #export-preview a{background:var(--brand-green);border-color:var(--brand-green);color:white}
+@media(max-width:639px){body.paper-studio{padding-bottom:calc(var(--brand-mobile-bar) + env(safe-area-inset-bottom))}.paper-studio #stage p{display:none}.paper-studio #stage canvas{height:clamp(195px,39svh,310px)}}
+@media(min-width:640px){
+  .studio-intro{padding:22px 28px}.studio-intro h1{font-size:36px}
+  .paper-workbench{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;grid-template-areas:"stage stage" "base official" "own official" "edit official" ". catalog"}
+  .paper-workbench>label{grid-area:base}.paper-studio #own-art{grid-area:own}
+  .paper-studio #stage{grid-area:stage}.paper-studio #official-cards{grid-area:official}
+  .paper-studio #edit{grid-area:edit}.paper-studio #catalog-status{grid-area:catalog}
+  .paper-studio #mobile-panels{display:none}
+  .paper-studio[data-mobile-panel] #own-art,.paper-studio[data-mobile-panel] #official-cards,.paper-studio[data-mobile-panel] #edit{display:block}
+  .paper-studio[data-mobile-panel] #asset-panel{display:contents}
+}
+@media(min-width:1000px){
+  .studio-menu{display:none}
+  .paper-workbench{gap:14px;grid-template-columns:minmax(172px,.85fr) minmax(0,2.8fr) minmax(205px,1fr);grid-template-areas:"base stage official" "own stage official" "own stage edit" ". . catalog"}
+  .paper-studio #stage canvas{height:clamp(350px,46svh,495px)}
+  .paper-studio #card-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:225px;overflow:auto}
+}
+@media(min-width:640px) and (max-width:999px){body.paper-studio{padding-bottom:calc(var(--brand-mobile-bar) + env(safe-area-inset-bottom))}}

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { BrandVisual } from "./BrandVisual";
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { currency, splitList } from "@/lib/format";
@@ -24,12 +24,11 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link href={`/products/${product.slug}`} className="group temple-card block overflow-hidden transition hover:-translate-y-1 hover:border-temple-gold">
       <div className="relative aspect-square bg-temple-peach">
-        <Image
-          src={images[0] ?? "https://placehold.co/900x900/FFE2CF/2E2A27/png?text=神明便利貼"}
+        <BrandVisual
+          src={images[0]}
           alt={product.name}
-          fill
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-          className="object-cover transition group-hover:scale-105"
+          className="h-full"
         />
         {product.salePrice ? (
           <span className="absolute right-2 top-2 rounded-md bg-temple-gold px-2 py-1 text-xs font-black text-temple-ink">
