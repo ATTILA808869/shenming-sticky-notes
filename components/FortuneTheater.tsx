@@ -23,13 +23,15 @@ export function FortuneTheater({ moment }: { moment: Moment }) {
       </g>
       <path id="ft-roof" d="M44 82 Q75 96 116 75 L223 42 Q246 36 250 22 Q254 36 277 42 L384 75 Q425 96 456 82 Q436 107 380 104 H120 Q64 107 44 82Z"/>
       <path id="ft-cloud" d="M0 18h54q16 0 16-9t-14-8q-9 2-7 9m7 8h36q17 0 18-9 0-9-11-9m-70 9h16"/>
+      <linearGradient id="ft-mist" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset=".43" stopColor="white"/><stop offset=".95" stopColor="black"/></linearGradient>
+      <mask id="ft-fade"><rect width="500" height="340" fill="url(#ft-mist)"/></mask>
     </defs>
     <g fill="none" stroke="#d7bb85" opacity=".75"><use href="#ft-cloud" transform="translate(6 120)"/><use href="#ft-cloud" transform="translate(485 66) scale(-.8 .8)"/><use href="#ft-cloud" transform="translate(351 229) scale(.9)"/></g>
-    <g stroke="#94b6a4" fill="#37695e"><path d="m0 236 63-51 21 12 46-54 45 54 25-18 54 49 48-72 25 16 45-57 67 74 61-35v136H0Z"/>
+    <g mask="url(#ft-fade)"><g stroke="#94b6a4" fill="#37695e"><path d="m0 236 63-51 21 12 46-54 45 54 25-18 54 49 48-72 25 16 45-57 67 74 61-35v136H0Z"/>
       <path d="m0 267 75-38 39 17 47-40 54 37 35-12 43 15 70-49 51 20 44-17 42 27v63H0Z" fill="#598275"/>
     </g>
     <path d="M0 277q76-18 135 2t125 1 131-7 109 0v53H0Z" fill="#a1b7a3" opacity=".6"/>
-    <path d="M0 288q90-17 160 1t144 0 196-6" fill="none" stroke="#efdeb3" opacity=".8"/>
+    <path d="M0 288q90-17 160 1t144 0 196-6" fill="none" stroke="#efdeb3" opacity=".8"/></g>
     <g className={moment==="shake"?styles.rattle:undefined}>
       <ellipse cx="250" cy="268" rx="90" ry="11" fill="#193e34" opacity=".45"/>
       <ellipse cx="250" cy="157" rx="63" ry="15" fill="#583b24" stroke="#e3c080" strokeWidth="5"/>

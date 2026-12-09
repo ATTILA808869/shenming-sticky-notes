@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ScrollText } from "lucide-react";
+import { flushSync } from "react-dom";
 import { brand } from "@/lib/brand-config";
 import { welcomeFortunes } from "@/lib/welcome-fortunes";
 import { FortuneTheater, type Moment } from "./FortuneTheater";
@@ -18,8 +19,10 @@ export function WelcomeEntrance() {
   useEffect(()=>{
     const dialog=ref.current;
     if(!dialog || typeof dialog.showModal!=="function")return;
-    const id=window.setTimeout(()=>{
-      if(location.hash||document.hidden||document.activeElement!==document.body)return;
+    const welcome=()=>{
+      if(document.hidden)return;
+      document.removeEventListener("visibilitychange",welcome);
+      if(location.hash||dialog.open||document.activeElement!==document.body)return;
       try {
         const replay=process.env.NODE_ENV==="development"&&new URLSearchParams(location.search).get("welcome")==="preview";
         const saved=replay?null:sessionStorage.getItem(key);
@@ -29,8 +32,10 @@ export function WelcomeEntrance() {
         }
       } catch { /* The draw also works without storage. */ }
       dialog.showModal();
-    },0);
-    return ()=>{clearTimeout(id);if(dialog.open)dialog.close()};
+    };
+    const id=window.setTimeout(welcome,0);
+    if(document.hidden)document.addEventListener("visibilitychange",welcome);
+    return ()=>{clearTimeout(id);document.removeEventListener("visibilitychange",welcome);if(dialog.open)dialog.close()};
   },[]);
   useEffect(()=>{
     if(moment==="read"){enter.current?.focus({preventScroll:true});return}
@@ -53,14 +58,21 @@ export function WelcomeEntrance() {
     }
   }
   const busy=moment==="opening"||moment==="shake";
-  return <dialog ref={ref} className={styles.entrance} aria-label="天庭迎客福籤" onCancel={e=>e.preventDefault()}>
+  function startAgain(){
+    if(!ref.current || ref.current.open)return;
+    try{sessionStorage.removeItem(key)}catch{}
+    flushSync(()=>setMoment("gate"));
+    ref.current.showModal();
+  }
+  return <><button type="button" className="brand-action brand-action-green" aria-haspopup="dialog" onClick={startAgain}><ScrollText size={17} aria-hidden="true"/>求籤</button>
+  <dialog ref={ref} className={styles.entrance} aria-label="天庭迎客福籤" onCancel={e=>e.preventDefault()}>
     {moment!=="read"?<div className={styles.stage}><div className={styles.composition}>
       <header className={styles.wordmark}><img src={brand.logo} width="35" height="35" alt=""/>{brand.name}</header>
       <div className={styles.kicker}>天 庭 福 籤</div>
       <h2 className={styles.title}>{headings[moment]}</h2>
-      <button type="button" tabIndex={-1} aria-label={labels[moment]} aria-hidden="true" disabled={busy} onClick={next} className={styles.sceneButton}><FortuneTheater moment={moment}/></button>
+      <label htmlFor="fortune-action" aria-hidden="true" data-busy={busy} className={styles.sceneButton}><FortuneTheater moment={moment}/></label>
       <p className={styles.status} role="status">{moment==="gate"?"一重天門，一份好緣。":moment==="drawn"?"一卷好意，贈與有緣人。":moment==="shake"?"群卷相和，靜候佳音。":"心中默念一個心願。"}</p>
-      <button type="button" className={styles.action} aria-disabled={busy} onClick={next}>{labels[moment]}{!busy&&<ArrowRight size={18}/>}</button>
+      <button id="fortune-action" type="button" className={styles.action} aria-label={labels[moment]} aria-disabled={busy} onClick={next}>{labels[moment]}{!busy&&<ArrowRight size={18}/>}</button>
     </div></div>:<div className={styles.paperStage}><article className={styles.slip}>
       <header className={styles.wordmark}><img src={brand.logo} width="35" height="35" alt=""/>神明便利貼・迎客福籤</header>
       <h2 className={styles.scrollTitle}>{fortune.title}</h2>
@@ -71,5 +83,5 @@ export function WelcomeEntrance() {
       {fortune.url&&<a className={styles.source} href={fortune.url} target="_blank" rel="noopener noreferrer">{fortune.source}・籤詩出處</a>}
       <button ref={enter} type="button" className={styles.enter} onClick={next}>前往主頁 <ArrowRight size={17}/></button>
     </article></div>}
-  </dialog>;
+  </dialog></>;
 }

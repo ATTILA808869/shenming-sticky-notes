@@ -3,7 +3,6 @@ import { Badge, Layers3, MessageCircle, Shirt, Sparkles, SquareStack } from "luc
 import { BrandLink, BrandSectionTitle, EditorialCard } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import { HeroImageCarousel } from "@/components/HeroImageCarousel";
-import { WelcomeEntrance } from "@/components/WelcomeEntrance";
 import { brand, brandMedia, collections, quickLinks } from "@/lib/brand-config";
 import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { getCategories, getHomeContent, getPosts } from "@/lib/storefront-data";
@@ -30,7 +29,6 @@ export default async function HomePage() {
     description: "台灣味 Q 版神明文創品牌，提供便利貼、貼紙與文創設計。", sameAs: [brand.instagram]
   };
   return <main className="container brand-page">
-    <WelcomeEntrance />
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
     <HeroImageCarousel slides={slides} title={home?.title || brand.name} subtitle={home?.subtitle || "讓信仰圍繞在你的生活。"}
       body={home?.body} fallback={home?.imageUrl && !home.imageUrl.includes("placehold.co") ? home.imageUrl : brandMedia.heroFallback} />

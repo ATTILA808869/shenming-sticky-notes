@@ -7,6 +7,7 @@ import type { CarouselSlide } from "@/lib/home-carousel";
 import { brandMedia } from "@/lib/brand-config";
 import { BrandLink } from "./BrandContent";
 import { BrandVisual } from "./BrandVisual";
+import { WelcomeEntrance } from "./WelcomeEntrance";
 
 export function HeroImageCarousel({ slides, title, subtitle, body, fallback }: {
   slides: CarouselSlide[];
@@ -52,6 +53,7 @@ export function HeroImageCarousel({ slides, title, subtitle, body, fallback }: {
         <div className="brand-hero-actions">
           <BrandLink href={href ?? "/categories"}>{href ? "了解更多" : "探索文創商品"}</BrandLink>
           <BrandLink href="/paper-art" variant="secondary">紙藝試搭</BrandLink>
+          <WelcomeEntrance />
         </div>
       </div>
       {href && !external && href !== "/paper-art" ? <Link className="brand-hero-media" href={href} aria-label={slide.alt}>{visual}</Link>

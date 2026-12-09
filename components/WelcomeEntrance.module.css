@@ -3,21 +3,19 @@
 .entrance::backdrop{background:#183e3a}
 .entrance button,.entrance h2,.entrance h3,.entrance strong{font-family:inherit;font-weight:400}
 .stage,.paperStage{height:100%;overflow:auto;display:flex;padding:24px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom));box-sizing:border-box;background-color:#193f3d;background-image:repeating-linear-gradient(135deg,transparent 0 12px,#c8bd9007 12px 13px)}
-.composition{position:relative;box-sizing:border-box;width:min(100%,760px);margin:auto;text-align:center;border-block:1px solid #9f9862;padding:22px 0 26px}
-.composition::before,.composition::after{content:"";position:absolute;width:13px;height:13px;border:1px solid #cfb97d;transform:rotate(45deg);background:#254f47;left:calc(50% - 6px)}
-.composition::before{top:-7px}.composition::after{bottom:-7px}
+.composition{position:relative;box-sizing:border-box;width:min(100%,760px);margin:auto;text-align:center;padding:22px 0 26px}
 .wordmark{display:flex;align-items:center;justify-content:center;gap:9px;font-size:17px}
 .kicker{color:#debd81;margin:22px 0 0;font-size:16px}
 .title{margin:0;font-size:59px;line-height:1.25;color:#fff1ca}
-.sceneButton{display:block;width:min(100%,540px);margin:0 auto;padding:0;border:none;background:transparent;color:inherit;cursor:pointer}
-.sceneButton:disabled{cursor:default}
-.theater{display:block;width:100%;height:auto;overflow:visible}
+.sceneButton{display:block;width:min(100%,540px);margin:0 auto;padding:0;border:none;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.sceneButton[data-busy=true]{cursor:default}
+.theater{display:block;width:100%;height:auto;overflow:visible;mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent)}
 .theater text{font-family:inherit}
 .status{margin:0 0 13px;font-size:19px;color:#e6dac0}
 .action,.enter{display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:48px;font-size:21px;cursor:pointer}
-.action{min-width:180px;border:1px solid #c8a667;background:#f2dfac;color:#452d24;border-radius:2px}
-.action[aria-disabled=true]{background:#d4c39e;cursor:wait}
-.action:focus-visible,.enter:focus-visible,.source:focus-visible{outline:2px solid #d6934c;outline-offset:4px}
+.action{min-width:180px;border:0;background:transparent;color:#ffe19d}
+.action[aria-disabled=true]{color:#d4c39e;cursor:wait}
+.action:hover,.action:focus-visible,.enter:focus-visible,.source:focus-visible{outline:none;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .gateAway{animation:gateMist 920ms ease-in forwards}
 .openLeft{transform-origin:114px 185px;animation:openGate .8s ease-in-out forwards}
 .openRight{transform-origin:386px 185px;animation:openGate .8s ease-in-out forwards}
