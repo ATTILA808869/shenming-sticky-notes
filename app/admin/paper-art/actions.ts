@@ -1,6 +1,6 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -8,8 +8,32 @@ import { isCardImage, paperArtCardCategory, paperArtDefaultIds, paperArtEntry, p
 import { validateStoredCardImage } from "@/lib/paper-art-image";
 import { maxPaperArtReclassify } from "@/lib/paper-art-card";
 import { requireSiteAdmin, siteAdminAuthorized } from "@/lib/site-admin";
+import { accessoryPrefix, categoryPrefix, getMaterialCatalog, materialCategoryExists } from "@/lib/paper-art-materials";
+import { paperArtAccessories } from "@/lib/paper-art-accessories";
 
 const path = "/admin/paper-art";
+
+export async function createMaterialCategory(form: FormData) {
+  await requireSiteAdmin("paper-art");
+  const name=String(form.get("name")??"").normalize("NFKC").trim().replace(/\s+/g," ");
+  if(!name||name.length>30||/[\u0000-\u001f\u007f]/.test(name))redirect(path+"?status=category-invalid");
+  const normalized=name.toLowerCase();
+  const {categories}=await getMaterialCatalog();
+  if(["全部","全部分類","尚未分類",...categories.map(c=>c.name.toLowerCase())].includes(normalized))redirect(path+"?status=category-duplicate");
+  const id="custom-"+createHash("sha256").update(normalized).digest("hex").slice(0,32);
+  await prisma.siteContent.upsert({where:{key:categoryPrefix+id},create:{key:categoryPrefix+id,title:name,body:""},update:{}});
+  redirect(path+"?status=category-created");
+}
+
+export async function assignAccessoryCategory(form: FormData) {
+  await requireSiteAdmin("paper-art");
+  const item=paperArtAccessories.find(a=>a.id===form.get("accessoryId"));
+  const category=paperArtCardCategory.safeParse(form.get("category"));
+  if(!item||!category.success||!await materialCategoryExists(category.data))redirect(path+"?status=invalid-category");
+  const key=accessoryPrefix+item.id;
+  await prisma.siteContent.upsert({where:{key},create:{key,title:item.name,body:category.data},update:{body:category.data}});
+  redirect(path+"?status=saved");
+}
 
 export async function savePaperArt(form: FormData) {
   const read = (name: string) => String(form.get(name) ?? "").trim();
@@ -31,6 +55,7 @@ export async function savePaperArt(form: FormData) {
     redirect(path + "?status=invalid");
   }
 
+  if(entry.data.kind==="card" && entry.data.category && !await materialCategoryExists(entry.data.category))redirect(path+"?status=invalid-category");
   const existing = id
     ? await prisma.siteContent.findUnique({ where: { key: id }, select: { imageUrl: true, body: true } }).catch(() => null)
     : null;
@@ -94,6 +119,7 @@ export async function saveBatchPaperArtCard(input: z.input<typeof batchCard>) {
   const { uploadId, name, category, published, image } = parsed.data;
   const key = paperArtPrefix + "batch:" + uploadId;
   try {
+    if(!await materialCategoryExists(category))return {error:"找不到素材分類。"};
     await prisma.siteContent.upsert({
       where: { key },
       create: {
@@ -116,7 +142,7 @@ export async function reclassifyPaperArtCards(form: FormData) {
   const category = paperArtCardCategory.safeParse(form.get("category"));
   const selection = z.array(z.string().startsWith(paperArtPrefix).max(150)).min(1).max(maxPaperArtReclassify)
     .safeParse([...new Set(form.getAll("cardId"))]);
-  if (!category.success || !selection.success) {
+  if (!category.success || !selection.success || !await materialCategoryExists(category.data)) {
     redirect(path + "?status=invalid-category");
   }
   const ids = selection.data;

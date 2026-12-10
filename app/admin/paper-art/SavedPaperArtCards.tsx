@@ -3,12 +3,12 @@
 import { ChevronLeft, ChevronRight, Pencil, Search, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { maxPaperArtReclassify, paperArtCardCategoryLabels } from "@/lib/paper-art-card";
+import { maxPaperArtReclassify } from "@/lib/paper-art-card";
 import { cardPageSizes, getPaperArtCardPage, type CardCategoryFilter, type CardPageSize } from "@/lib/paper-art-card-list";
 import { deletePaperArt, reclassifyPaperArtCards } from "./actions";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
 import { cardImageBackground } from "./card-upload";
-import { CardCategoryOptions } from "./CardCategoryOptions";
+import { CardCategoryOptions, useMaterialCategories } from "./CardCategoryOptions";
 import { CardEntryForm, type SavedCard } from "./CardEntryForm";
 
 function ReclassifyButton({ disabled }: { disabled: boolean }) {
@@ -46,6 +46,7 @@ function CardPagination({ current, pages, onPage, label }: {
 }
 
 export function SavedPaperArtCards({ cards }: { cards: SavedCard[] }) {
+  const labels=new Map(useMaterialCategories().map(c=>[c.id,c.name]));
   const [filter, setFilter] = useState<CardCategoryFilter>("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -142,7 +143,7 @@ export function SavedPaperArtCards({ cards }: { cards: SavedCard[] }) {
                   <span className="min-w-0">
                     <strong className="block break-words text-sm">{card.name}</strong>
                     <span className="block text-xs text-neutral-600">
-                      {card.category ? paperArtCardCategoryLabels[card.category] : "尚未分類"} · {card.published ? "已上架" : "草稿"}
+                      {labels.get(card.category??"") ?? "尚未分類"} · {card.published ? "已上架" : "草稿"}
                       {card.widthCm !== undefined && ` · ${card.widthCm} cm`}
                     </span>
                   </span>

@@ -5,7 +5,7 @@ import { maxPaperArtCardWidthCm, minPaperArtCardWidthCm, paperArtCardCategories 
 export const paperArtPrefix = "paper-art:";
 export const paperArtModels = ["三層金紙蛋糕", "一桶金"] as const;
 export const paperArtDefaultIds = ["paper-art:default-cake", "paper-art:default-gold"] as const;
-export const paperArtCardCategory = z.enum(paperArtCardCategories);
+export const paperArtCardCategory = z.union([z.enum(paperArtCardCategories), z.string().regex(/^custom-[0-9a-f]{32}$/)]);
 
 export const paperArtEntry = z.discriminatedUnion("kind", [
   z.object({
@@ -37,7 +37,7 @@ export function parsePaperArtEntry(body: string) {
 export async function getPaperArtEntries(publishedOnly: boolean) {
   const rows = await prisma.siteContent.findMany({
     where: {
-      key: { startsWith: paperArtPrefix }
+      key: { startsWith: paperArtPrefix }, NOT: { key: { startsWith: "paper-art:meta:" } }
     },
     select: { key: true, title: true, subtitle: true, body: true },
     orderBy: [{ title: "asc" }, { key: "asc" }]

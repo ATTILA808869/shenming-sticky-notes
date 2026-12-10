@@ -464,13 +464,12 @@ async function placeAccessory(entry,model,items){
  if(items===activeItems&&a===.42&&b===.43)[a,b]=oblique();
 }
 
-function showOfficialCards(cards,canPlace){
+function showOfficialCards(cards,canPlace,options){
  const cardStatus=el('card-status'),list=el('card-list'),filters=el('card-filters');
  const search=el('card-search'),results=el('card-results'),pager=el('card-pagination');
  const pagePick=el('card-page'),categoryPick=el('card-category'),prev=el('card-prev'),next=el('card-next');
- const categories=[['','全部'],['text','文字卡'],['deity','神明圖卡'],['blessing','祝壽祈福圖卡'],['accessory','裝飾配件區']];
  const normalize=value=>value.normalize('NFKC').toLowerCase().trim();
- const indexed=cards.map(card=>({...card,searchName:normalize(card.name)}));
+ let indexed=[];
  const pageSize=20;
  let category='',page=1;
  function render(){
@@ -517,15 +516,21 @@ function showOfficialCards(cards,canPlace){
    for(const button of filters.children)button.setAttribute('aria-pressed',String(button.dataset.category===category));
  }
  function selectCategory(id){if(category!==id){category=id;page=1;render()}}
- categoryPick.replaceChildren(...categories.map(([id,name])=>new Option(id?name:'全部分類',id)));
  categoryPick.onchange=()=>selectCategory(categoryPick.value);
  categoryPick.disabled=false;
+ function update(newCards,newOptions){
+ const categories=[['','全部'],...newOptions.map(({id,name})=>[id,name])];
+ indexed=newCards.map(card=>({...card,searchName:normalize(card.name)}));
+ if(!categories.some(([id])=>id===category)){category='';page=1}
+ categoryPick.replaceChildren(...categories.map(([id,name])=>new Option(id?name:'全部分類',id)));
  filters.replaceChildren(...categories.map(([id,name])=>{
    const button=document.createElement('button');
    button.type='button';button.dataset.category=id;button.textContent=name;
    button.onclick=()=>selectCategory(id);
    return button;
  }));
+ render();
+ }
  search.disabled=false;
  let searchValue=search.value;
  function applySearch(){
@@ -537,16 +542,18 @@ function showOfficialCards(cards,canPlace){
  prev.onclick=()=>{page--;render()};
  next.onclick=()=>{page++;render()};
  pagePick.onchange=()=>{page=Number(pagePick.value);render()};
- render();
+ update(cards,options);
+ return update;
 }
 
 async function loadOfficialCatalog(){
  const status=el('catalog-status');
  const cardStatus=el('card-status');
  try{
-   const response=await fetch('/api/paper-art');
+   const catalogUrl='/api/paper-art?catalog=1';
+   const response=await fetch(catalogUrl,{cache:'no-store'});
    if(!response.ok)throw new Error('Catalog unavailable');
-   const entries=await response.json();
+   const {entries,categories}=await response.json();
    const publishedProducts=entries.filter(entry=>entry.kind==='product');
    const cards=entries.filter(entry=>entry.kind==='card'||entry.kind==='accessory');
    products.clear();
@@ -564,7 +571,24 @@ async function loadOfficialCatalog(){
      status.textContent='紙藝商品上架後，就能選擇胚體開始試搭。';
      document.body.classList.add('studio-unavailable');
    }
-   showOfficialCards(cards,publishedProducts.length>0);
+   const update=showOfficialCards(cards,publishedProducts.length>0,categories);
+   let signature=JSON.stringify([cards,categories]),refreshing=false;
+   async function refreshMaterials(){
+     if(document.hidden||refreshing)return;
+     refreshing=true;
+     try{
+       const response=await fetch(catalogUrl,{cache:'no-store'});
+       if(!response.ok)return;
+       const next=await response.json();
+       const materials=next.entries.filter(entry=>entry.kind==='card'||entry.kind==='accessory');
+       const nextSignature=JSON.stringify([materials,next.categories]);
+       if(signature!==nextSignature){update(materials,next.categories);signature=nextSignature}
+     }catch{/* Keep the current tools and placements when offline. */}
+     finally{refreshing=false}
+   }
+   window.addEventListener('focus',refreshMaterials);
+   document.addEventListener('visibilitychange',refreshMaterials);
+   window.setInterval(refreshMaterials,60000);
  }catch{
    el('base').replaceChildren(new Option('暫時無法載入'));
    cardStatus.textContent='暫時無法載入商品與圖卡，請重新整理後再試。';
