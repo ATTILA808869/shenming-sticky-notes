@@ -1,28 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, ScrollText } from "lucide-react";
 import { flushSync } from "react-dom";
 import { brand } from "@/lib/brand-config";
 import { welcomeFortunes } from "@/lib/welcome-fortunes";
+import { welcomeSessionKey as key } from "@/lib/welcome-entry";
 import { FortuneTheater, type Moment } from "./FortuneTheater";
 import styles from "./WelcomeEntrance.module.css";
 
-const key = "shenming:welcome-fortune";
 const labels = {gate:"推開天門",opening:"天門開啟",jar:"搖動籤筒",shake:"正在搖籤",drawn:"展開卷軸",read:"前往主頁"};
 const headings = {gate:"天門迎客",opening:"天門迎客",jar:"雲臺求籤",shake:"雲臺求籤",drawn:"福卷已至",read:"迎客福籤"};
 
 export function WelcomeEntrance() {
   const ref=useRef<HTMLDialogElement>(null), enter=useRef<HTMLButtonElement>(null);
   const [moment,setMoment]=useState<Moment>("gate"), [index,setIndex]=useState(0);
+  const [ready,setReady]=useState(false);
   const fortune=welcomeFortunes[index];
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const dialog=ref.current;
-    if(!dialog || typeof dialog.showModal!=="function")return;
-    const welcome=()=>{
-      if(document.hidden)return;
-      document.removeEventListener("visibilitychange",welcome);
-      if(location.hash||dialog.open||document.activeElement!==document.body)return;
+    setReady(true);
+    try {
+      if(!dialog || typeof dialog.showModal!=="function" || location.hash || dialog.open)return;
       try {
         const replay=process.env.NODE_ENV==="development"&&new URLSearchParams(location.search).get("welcome")==="preview";
         const saved=replay?null:sessionStorage.getItem(key);
@@ -32,10 +31,10 @@ export function WelcomeEntrance() {
         }
       } catch { /* The draw also works without storage. */ }
       dialog.showModal();
-    };
-    const id=window.setTimeout(welcome,0);
-    if(document.hidden)document.addEventListener("visibilitychange",welcome);
-    return ()=>{clearTimeout(id);document.removeEventListener("visibilitychange",welcome);if(dialog.open)dialog.close()};
+    } finally {
+      document.documentElement.removeAttribute("data-welcome-first");
+    }
+    return ()=>{if(dialog?.open)dialog.close()};
   },[]);
   useEffect(()=>{
     if(moment==="read"){enter.current?.focus({preventScroll:true});return}
@@ -64,8 +63,8 @@ export function WelcomeEntrance() {
     flushSync(()=>setMoment("gate"));
     ref.current.showModal();
   }
-  return <><button type="button" className="brand-action brand-action-green" aria-haspopup="dialog" onClick={startAgain}><ScrollText size={17} aria-hidden="true"/>求籤</button>
-  <dialog ref={ref} className={styles.entrance} aria-label="天庭迎客福籤" onCancel={e=>e.preventDefault()}>
+  return <><button type="button" disabled={!ready} className="brand-action brand-action-green" aria-haspopup="dialog" onClick={startAgain}><ScrollText size={17} aria-hidden="true"/>求籤</button>
+  <dialog ref={ref} data-welcome-gate="" className={styles.entrance} aria-label="天庭迎客福籤" onCancel={e=>e.preventDefault()}>
     {moment!=="read"?<div className={styles.stage}><div className={styles.composition}>
       <header className={styles.wordmark}><img src={brand.logo} width="35" height="35" alt=""/>{brand.name}</header>
       <div className={styles.kicker}>天 庭 福 籤</div>

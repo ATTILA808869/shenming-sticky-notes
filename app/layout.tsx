@@ -4,6 +4,7 @@ import { BrandNavigation } from "@/components/BrandNavigation";
 import { SiteTrafficTracker } from "@/components/SiteTrafficTracker";
 import { brand, brandNavigation } from "@/lib/brand-config";
 import { getShopLink } from "@/lib/shop-link";
+import { welcomeFirstPaint } from "@/lib/welcome-entry";
 import "../public/brand.css";
 import "./globals.css";
 
@@ -50,7 +51,11 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const shopUrl = await getShopLink();
   return (
-    <html lang="zh-Hant">
+    <html lang="zh-Hant" suppressHydrationWarning>
+      <head>
+        <style>{`html[data-welcome-first],html[data-welcome-first] body{background:#193f3d}html[data-welcome-first] body{visibility:hidden}html[data-welcome-first] dialog[data-welcome-gate]{display:block;visibility:visible}`}</style>
+        <script dangerouslySetInnerHTML={{ __html: welcomeFirstPaint }} />
+      </head>
       <body className="min-h-screen antialiased">
         <BrandNavigation shopUrl={shopUrl} />
         <div id="site-content" tabIndex={-1}>{children}</div>
