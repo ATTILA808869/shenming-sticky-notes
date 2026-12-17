@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 
 const prisma = new PrismaClient();
 
@@ -7,6 +9,8 @@ const img = (text: string, bg = "FFE2CF") =>
 
 async function main() {
   if (process.env.VERCEL_ENV === "production") {
+    // Vercel's custom build runs this file instead of the package build script.
+    execFileSync(process.execPath, [join(__dirname, "apply-site-001.cjs")], { stdio: "inherit" });
     console.log("Skipping sample content on the production site.");
     return;
   }
