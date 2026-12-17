@@ -12,9 +12,10 @@ export async function POST(request: Request) {
   if (!await siteAdminAuthorized()) {
     return NextResponse.json({ error: "官網後台登入已逾時，請重新登入。" }, { status: 401 });
   }
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return NextResponse.json({ error: "圖片沒有完整送達，請再試一次。" }, { status: 400 });
   const file = formData.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Missing file" }, { status: 400 });
+  if (!(file instanceof File)) return NextResponse.json({ error: "沒有收到圖片檔，請重新選擇。" }, { status: 400 });
 
   if (formData.get("purpose") === "home-carousel") {
     if (file.size > maxCarouselUploadBytes) {
@@ -28,8 +29,11 @@ export async function POST(request: Request) {
     }
   }
 
+  if (!file.type.startsWith("image/")) {
+    return NextResponse.json({ error: "只能上傳圖片檔（PNG、JPG、WebP）。" }, { status: 400 });
+  }
   if (file.size > 1_500_000) {
-    return NextResponse.json({ error: "Image is too large. Please use an image under 1.5MB." }, { status: 400 });
+    return NextResponse.json({ error: "圖片超過 1.5 MB 上限，請壓縮後再上傳。" }, { status: 400 });
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());

@@ -17,10 +17,30 @@ const maybeInt = (formData: FormData, key: string) => {
   return value ? Number.parseInt(value, 10) : null;
 };
 
+type SlugTable = "category" | "post";
+const slugTaken = (table: SlugTable, slug: string, id: string) => table === "category"
+  ? prisma.category.findFirst({ where: { slug, NOT: { id } }, select: { id: true } })
+  : prisma.post.findFirst({ where: { slug, NOT: { id } }, select: { id: true } });
+
+/** Picks the address the admin asked for, or the next free one (name-2, name-3 …) when another item already uses it. */
+async function freeSlug(table: SlugTable, wanted: string, fallback: string, id: string) {
+  const base = slugify(wanted) || slugify(fallback) || `${table}-${Date.now().toString(36)}`;
+  for (let n = 1; n < 50; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    if (!await slugTaken(table, slug, id)) return { slug, changed: n > 1 };
+  }
+  return { slug: `${base}-${Date.now().toString(36)}`, changed: true };
+}
+
+const isUniqueClash = (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+const adminReturn = (section: string, status: string, id?: string, slug?: string) =>
+  `/admin?${new URLSearchParams({ [section]: status, ...(id && { item: id }), ...(slug && { slug }) })}#${id ? `${section}-${id}` : section === "category" ? "categories-admin" : "posts-admin"}`;
+
 export async function updateSiteContent(formData: FormData) {
   await requireSiteAdmin();
   const key = text(formData, "key");
   if (key === shopLinkKey || key.startsWith(paperArtPrefix) || key.startsWith(homeCarouselPrefix)) throw new Error("Invalid site content key");
+  try {
   await prisma.siteContent.upsert({
     where: { key },
     update: {
@@ -37,10 +57,14 @@ export async function updateSiteContent(formData: FormData) {
       imageUrl: text(formData, "imageUrl")
     }
   });
+  } catch {
+    redirect(`/admin?${new URLSearchParams({ content: "save-error", item: key })}#content-${key}`);
+  }
   revalidatePath("/");
   revalidatePath("/about");
   revalidatePath("/contact");
   revalidatePath("/admin");
+  redirect(`/admin?${new URLSearchParams({ content: "saved", item: key })}#content-${key}`);
 }
 
 export async function saveShopLink(formData: FormData) {
@@ -66,17 +90,26 @@ export async function saveCategory(formData: FormData) {
   await requireSiteAdmin();
   const id = text(formData, "id");
   const name = text(formData, "name");
-  const data = {
-    name,
-    slug: text(formData, "slug") || slugify(name),
-    description: text(formData, "description"),
-    content: text(formData, "content"),
-    imageUrl: text(formData, "imageUrl"),
-    purchaseUrl: text(formData, "purchaseUrl")
-  };
-  if (id) await prisma.category.update({ where: { id }, data });
-  else await prisma.category.create({ data });
+  if (!name) redirect(adminReturn("category", "missing-name", id || undefined));
+  let saved: { id: string; slug: string; changed: boolean };
+  try {
+    const { slug, changed } = await freeSlug("category", text(formData, "slug"), name, id);
+    const data = {
+      name,
+      slug,
+      description: text(formData, "description"),
+      content: text(formData, "content"),
+      imageUrl: text(formData, "imageUrl"),
+      purchaseUrl: text(formData, "purchaseUrl")
+    };
+    const row = id ? await prisma.category.update({ where: { id }, data, select: { id: true } })
+      : await prisma.category.create({ data, select: { id: true } });
+    saved = { id: row.id, slug, changed };
+  } catch (error) {
+    redirect(adminReturn("category", isUniqueClash(error) ? "duplicate" : "save-error", id || undefined));
+  }
   revalidatePath("/", "layout");
+  redirect(adminReturn("category", saved.changed ? "renamed" : "saved", saved.id, saved.slug));
 }
 
 export async function deleteCategory(formData: FormData) {
@@ -99,18 +132,29 @@ export async function savePost(formData: FormData) {
   await requireSiteAdmin();
   const id = text(formData, "id");
   const title = text(formData, "title");
-  const data = {
-    title,
-    slug: text(formData, "slug") || slugify(title),
-    excerpt: text(formData, "excerpt"),
-    content: text(formData, "content"),
-    coverUrl: text(formData, "coverUrl"),
-    published: formData.get("published") === "on"
-  };
-  if (id) await prisma.post.update({ where: { id }, data });
-  else await prisma.post.create({ data });
+  if (!title) redirect(adminReturn("post", "missing-name", id || undefined));
+  let saved: { id: string; slug: string; changed: boolean };
+  try {
+    const { slug, changed } = await freeSlug("post", text(formData, "slug"), title, id);
+    const data = {
+      title,
+      slug,
+      excerpt: text(formData, "excerpt"),
+      content: text(formData, "content"),
+      coverUrl: text(formData, "coverUrl"),
+      published: formData.get("published") === "on"
+    };
+    const row = id ? await prisma.post.update({ where: { id }, data, select: { id: true } })
+      : await prisma.post.create({ data, select: { id: true } });
+    saved = { id: row.id, slug, changed };
+  } catch (error) {
+    redirect(adminReturn("post", isUniqueClash(error) ? "duplicate" : "save-error", id || undefined));
+  }
+  revalidatePath("/");
   revalidatePath("/blog");
+  revalidatePath("/blog/[slug]", "page");
   revalidatePath("/admin");
+  redirect(adminReturn("post", saved.changed ? "renamed" : "saved", saved.id, saved.slug));
 }
 
 export async function deletePost(formData: FormData) {

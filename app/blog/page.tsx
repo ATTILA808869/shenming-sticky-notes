@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { EditorialCard, PageIntro } from "@/components/BrandContent";
 import { getPosts } from "@/lib/storefront-data";
 
-export const metadata: Metadata = {
-  title: "神明布告欄",
-  description: "神明便利貼神明布告欄，分享神明小知識與公告。",
-  alternates: { canonical: "/blog" }
-};
+export const metadata: Metadata = pageMetadata({ title: "神明布告欄", path: "/blog",
+  description: "神明便利貼神明布告欄，分享台灣神明小知識、節慶由來與品牌最新消息。" });
 
 export default async function BlogPage() {
   const posts = await getPosts();

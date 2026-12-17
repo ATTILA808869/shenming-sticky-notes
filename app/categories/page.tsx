@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { BrandLink, EditorialCard, PageIntro } from "@/components/BrandContent";
 import { collections } from "@/lib/brand-config";
+import { pageMetadata } from "@/lib/seo";
 import { getCategories } from "@/lib/storefront-data";
 
-export const metadata: Metadata = { title: "文創商品", alternates: { canonical: "/categories" } };
+export const metadata: Metadata = pageMetadata({ title: "文創商品", path: "/categories",
+  description: "神明便利貼原創文創商品：水晶貼、神明 Q 版卡、文創服飾與紙藝配件，把保庇帶進日常。" });
 const preferredOrder = ["study-work", "fortune", "apparel", "spring"];
 
 export default async function CategoriesPage() {

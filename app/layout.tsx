@@ -5,24 +5,21 @@ import { SiteTrafficTracker } from "@/components/SiteTrafficTracker";
 import { brand, brandNavigation } from "@/lib/brand-config";
 import { getShopLink } from "@/lib/shop-link";
 import { welcomeFirstPaint } from "@/lib/welcome-entry";
+import { defaultDescription, siteUrl } from "@/lib/seo";
 import "../public/brand.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://shenming-sticky-notes.vercel.app"),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "神明便利貼｜Q 版神明文創便利貼與貼紙",
     template: "%s｜神明便利貼"
   },
-  description: "神明便利貼是台灣味 Q 版神明文創品牌，提供可愛保庇感的便利貼、貼紙與文創設計，讓信仰陪伴日常生活。",
+  description: defaultDescription,
   keywords: ["神明便利貼", "Q版神明", "神明貼紙", "文創便利貼", "台灣文創", "民間信仰文創"],
-  alternates: {
-    canonical: "/"
-  },
   openGraph: {
     title: "神明便利貼｜Q 版神明文創便利貼與貼紙",
     description: "台灣味 Q 版神明文創品牌，讓信仰陪伴你的生活。",
-    url: "https://shenming-sticky-notes.vercel.app",
     siteName: "神明便利貼",
     locale: "zh_TW",
     type: "website",

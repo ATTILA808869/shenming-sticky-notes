@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Star } from "lucide-react";
 import { cache } from "react";
@@ -15,7 +16,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await productBySlug(slug);
   if (!product) return {};
-  return { title: product.name, description: product.description, alternates: { canonical: `/products/${slug}` } };
+  return pageMetadata({ title: product.name, path: `/products/${slug}`, image: splitList(product.images)[0],
+    description: product.description || `神明便利貼「${product.name}」，${product.category.name}系列文創商品。` });
 }
 
 export default async function ProductPage({ params }: Props) {

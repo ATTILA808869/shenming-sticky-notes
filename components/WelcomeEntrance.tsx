@@ -56,6 +56,10 @@ export function WelcomeEntrance() {
       ref.current?.close();
     }
   }
+  function skip(){
+    try{sessionStorage.setItem(key,"entered")}catch{}
+    ref.current?.close();
+  }
   const busy=moment==="opening"||moment==="shake";
   function startAgain(){
     if(!ref.current || ref.current.open)return;
@@ -65,6 +69,7 @@ export function WelcomeEntrance() {
   }
   return <><button type="button" disabled={!ready} className="brand-action brand-action-green" aria-haspopup="dialog" onClick={startAgain}><ScrollText size={17} aria-hidden="true"/>求籤</button>
   <dialog ref={ref} data-welcome-gate="" className={styles.entrance} aria-label="天庭迎客福籤" onCancel={e=>e.preventDefault()}>
+    {moment!=="read"&&<button type="button" className={styles.skip} onClick={skip}>直接進站<ArrowRight size={15} aria-hidden="true"/></button>}
     {moment!=="read"?<div className={styles.stage}><div className={styles.composition}>
       <header className={styles.wordmark}><img src={brand.logo} width="35" height="35" alt=""/>{brand.name}</header>
       <div className={styles.kicker}>天 庭 福 籤</div>

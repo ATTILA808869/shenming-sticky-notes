@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Layers3, MessageCircle, Shirt, Sparkles, SquareStack } from "lucide-react";
 import { BrandLink, BrandSectionTitle, EditorialCard } from "@/components/BrandContent";
@@ -5,7 +6,15 @@ import { BrandVisual } from "@/components/BrandVisual";
 import { HeroImageCarousel } from "@/components/HeroImageCarousel";
 import { brand, brandMedia, quickLinks } from "@/lib/brand-config";
 import { getCarouselEntries } from "@/lib/home-carousel-data";
+import { siteUrl } from "@/lib/seo";
 import { getCategories, getHomeContent, getPosts } from "@/lib/storefront-data";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: { title: "神明便利貼｜Q 版神明文創便利貼與貼紙", description: "台灣味 Q 版神明文創品牌，讓信仰陪伴你的生活。",
+    url: "/", siteName: "神明便利貼", locale: "zh_TW", type: "website",
+    images: [{ url: "/images/brand-logo.png", width: 512, height: 512, alt: "神明便利貼品牌 Logo" }] }
+};
 
 const icons = { crystal: Sparkles, cards: SquareStack, spring: Badge, apparel: Shirt, stickers: MessageCircle };
 const features = [
@@ -26,7 +35,7 @@ export default async function HomePage() {
   ].filter(item => item !== undefined);
   const structuredData = {
     "@context": "https://schema.org", "@type": "Organization", name: brand.name,
-    url: "https://shenming-sticky-notes.vercel.app", logo: "https://shenming-sticky-notes.vercel.app" + brand.logo,
+    url: siteUrl, logo: siteUrl + brand.logo,
     description: "台灣味 Q 版神明文創品牌，提供便利貼、貼紙與文創設計。", sameAs: [brand.instagram]
   };
   return <main className="container brand-page">

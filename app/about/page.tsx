@@ -2,9 +2,14 @@ import type { Metadata } from "next";
 import { BrandLink, PageIntro } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import { brand } from "@/lib/brand-config";
+import { pageMetadata } from "@/lib/seo";
 import { getAboutContent } from "@/lib/storefront-data";
 
-export const metadata: Metadata = { title: "關於品牌", alternates: { canonical: "/about" } };
+export async function generateMetadata(): Promise<Metadata> {
+  const about = await getAboutContent();
+  return pageMetadata({ title: "關於品牌", path: "/about", image: about?.imageUrl,
+    description: about?.body || "認識神明便利貼：把台灣民間信仰的祝福，變成書桌上每天都用得到的 Q 版神明文創小物。" });
+}
 
 export default async function AboutPage() {
   const about = await getAboutContent();

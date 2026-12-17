@@ -2,6 +2,7 @@ import { BrandLink, Breadcrumbs } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { pageMetadata } from "@/lib/seo";
 import { getPostBySlug } from "@/lib/storefront-data";
 
 type PostPageProps = { params: Promise<{ slug: string }> };
@@ -11,42 +12,11 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
   const post = await getPostBySlug(slug);
 
   if (!post || !post.published) {
-    return {
-      title: "文章不存在"
-    };
+    return { title: "文章不存在", robots: { index: false } };
   }
 
-  const description = post.excerpt || post.content.slice(0, 120);
-  const url = `/blog/${post.slug}`;
-  const image = post.coverUrl || "/images/brand-logo.png";
-
-  return {
-    title: post.title,
-    description,
-    alternates: {
-      canonical: url
-    },
-    openGraph: {
-      title: post.title,
-      description,
-      url,
-      type: "article",
-      publishedTime: post.createdAt.toISOString(),
-      modifiedTime: post.updatedAt.toISOString(),
-      images: [
-        {
-          url: image,
-          alt: post.title
-        }
-      ]
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: post.title,
-      description,
-      images: [image]
-    }
-  };
+  return pageMetadata({ title: post.title, description: post.excerpt || post.content, path: `/blog/${post.slug}`,
+    image: post.coverUrl, type: "article", publishedTime: post.createdAt, modifiedTime: post.updatedAt });
 }
 
 export default async function PostPage({ params }: PostPageProps) {

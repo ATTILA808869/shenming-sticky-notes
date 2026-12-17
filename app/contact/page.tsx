@@ -4,9 +4,11 @@ import { BrandLink, PageIntro } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import { brand, brandMedia } from "@/lib/brand-config";
 import { getContactContent } from "@/lib/storefront-data";
+import { pageMetadata } from "@/lib/seo";
 import { getShopLink } from "@/lib/shop-link";
 
-export const metadata: Metadata = { title: "聯絡合作", alternates: { canonical: "/contact" } };
+export const metadata: Metadata = pageMetadata({ title: "聯絡合作", path: "/contact",
+  description: "神明便利貼批發經銷、宮廟聯名、客製設計與商品購買洽詢，透過官方 LINE、Email 或蝦皮賣場聯絡我們。" });
 
 export default async function ContactPage() {
   const [contact, shopUrl] = await Promise.all([getContactContent(), getShopLink()]);

@@ -42,6 +42,8 @@
 .reading{border-top:1px solid #d5bf94;padding-top:8px;margin-top:10px}
 .reading h3{font-size:21px;margin:0;color:#923b2d}.reading p{font-size:18px;line-height:1.75;margin:2px 0}
 .source{display:inline-flex;align-items:center;min-height:44px;color:#66513d;font-size:14px;text-decoration:underline}
+.skip{position:absolute;z-index:2;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1px solid #debd8166;border-radius:999px;background:#0f2b29cc;color:#f3e3bd;font-size:15px;cursor:pointer}
+.skip:hover,.skip:focus-visible{outline:none;border-color:#ffe19d;color:#fff1ca}
 .enter{margin-top:10px;width:100%;background:#872f27;color:#fff2d1;border:0;border-radius:3px}
 @media(max-width:500px){.title{font-size:44px}.composition{padding-block:22px}.kicker{margin-top:16px}.slip{padding:22px 19px}.verse{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.entrance *{animation-duration:.001ms!important;animation-iteration-count:1!important}.rattle,.shuffle{animation:none}.ascend{transform:translateY(-73px) rotate(62deg) scale(1.3)}}

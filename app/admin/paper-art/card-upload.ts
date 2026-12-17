@@ -19,7 +19,8 @@ export async function prepareCardUpload(file: File): Promise<PreparedCardImage> 
     headers: { "Content-Type": file.type || "application/octet-stream" },
     body: file
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "圖片處理失敗。");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? (response.status === 413 ? "圖卡檔案太大，請壓縮後再上傳。"
+    : response.status === 401 ? "後台登入已逾時，請重新登入後再上傳。" : "圖片處理失敗，請再試一次。"));
   return data;
 }
