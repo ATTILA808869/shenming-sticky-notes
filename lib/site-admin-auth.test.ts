@@ -43,8 +43,13 @@ test("OAuth requires the matching state and generates a valid PKCE challenge", (
 });
 
 test("GitHub profile verification uses the numeric ID rather than the display name", async () => {
+  const revoked: string[] = [];
   const mockGitHub = (id: number) => async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.endsWith("/token") && init?.method === "DELETE") {
+      revoked.push(JSON.parse(String(init.body)).access_token);
+      return new Response(null, { status: 204 });
+    }
     if (url.endsWith("/access_token")) {
       assert.equal(init?.method, "POST");
       assert.match(String(init?.body), /code_verifier=mock-verifier/);
@@ -56,4 +61,13 @@ test("GitHub profile verification uses the numeric ID rather than the display na
   };
   assert.equal(await isGitHubOwner(config, "mock-code", "mock-verifier", mockGitHub(151)), true);
   assert.equal(await isGitHubOwner(config, "mock-code", "mock-verifier", mockGitHub(152)), false);
+  assert.deepEqual(revoked, ["mock-user-token", "mock-user-token"]);
+});
+
+test("signing out ends sessions issued before it", () => {
+  const before = makeAdminSession(config, Date.now() - 1000);
+  const signedOutAt = Date.now() - 500;
+  const after = makeAdminSession(config);
+  assert.equal(hasAdminSession(config, before, signedOutAt), false);
+  assert.ok(hasAdminSession(config, after, signedOutAt));
 });

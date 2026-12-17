@@ -85,6 +85,8 @@ model Post {
   updatedAt DateTime @updatedAt
 }
 
+// Order, OrderItem and the Nezha* models below belong to the retired shop checkout and the archived game.
+// Their code is gone, but the models stay so `prisma db push` never drops those tables or their data.
 model Order {
   id          String      @id @default(cuid())
   customer    String

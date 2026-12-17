@@ -9,7 +9,7 @@ export const metadata = { title: "流量統計", robots: { index: false, follow:
 const ranges: [TrafficRange, string][] = [["today", "今日"], ["7", "近 7 天"], ["30", "近 30 天"]];
 const number = new Intl.NumberFormat("zh-TW");
 const labels: Record<string, string> = {
-  "/": "首頁", "/paper-art": "紙藝試搭", "/games/nezha": "神明 Q 仙傳", "/about": "關於我們", "/contact": "聯絡我們",
+  "/": "首頁", "/paper-art": "紙藝試搭", "/games/nezha": "神明 Q 仙傳（已封存）", "/about": "關於我們", "/contact": "聯絡我們",
   "/blog": "文章布告", "/categories": "商品類別", "/products": "商品列表",
   direct: "直接／無來源資訊", "instagram.com": "Instagram", "facebook.com": "Facebook"
 };

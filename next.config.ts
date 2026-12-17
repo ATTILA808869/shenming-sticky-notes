@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // Search Console may still hold the old hand-written sitemap; send it to the generated one.
-    return [{ source: "/sitemap-static.xml", destination: "/sitemap.xml", permanent: true }];
+    return [
+      { source: "/sitemap-static.xml", destination: "/sitemap.xml", permanent: true },
+      // The old shop cart and checkout were retired; buying happens on Shopee and LINE.
+      ...["/cart", "/checkout", "/checkout/:path*"].map(source => ({ source, destination: "/", permanent: false }))
+    ];
   },
   images: {
     remotePatterns: [

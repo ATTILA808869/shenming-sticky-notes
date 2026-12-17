@@ -50,13 +50,18 @@ function unpack(config: SiteAdminConfig, purpose: "session" | "oauth", token: st
   }
 }
 
-export function makeAdminSession(config: SiteAdminConfig) {
-  return pack(config, "session", { expires: Date.now() + adminSessionSeconds * 1000, nonce: randomBytes(32).toString("base64url") });
+export function makeAdminSession(config: SiteAdminConfig, now = Date.now()) {
+  return pack(config, "session", { issued: now, expires: now + adminSessionSeconds * 1000, nonce: randomBytes(32).toString("base64url") });
 }
 
-export function hasAdminSession(config: SiteAdminConfig | null, token: string) {
-  return Boolean(config && unpack(config, "session", token));
+/** A session counts only if it was issued after the last sign-out, so signing out ends every copy of the cookie. */
+export function hasAdminSession(config: SiteAdminConfig | null, token: string, signedOutAt = 0) {
+  const session = config && unpack(config, "session", token);
+  return Boolean(session && typeof session.issued === "number" && session.issued > signedOutAt);
 }
+
+/** The key of the SiteContent row that records the last admin sign-out time. */
+export const adminSignOutKey = "site-admin:signed-out";
 
 export function startAdminOAuth(config: SiteAdminConfig, section: AdminSection) {
   const state = randomBytes(32).toString("base64url");
@@ -109,9 +114,18 @@ export async function isGitHubOwner(config: SiteAdminConfig, code: string, verif
     redirect: "error",
     signal: AbortSignal.timeout(8000)
   });
-  if (!profileResponse.ok) return false;
-  const { id } = await profileResponse.json();
-  return Number.isSafeInteger(id) && String(id) === config.owner;
+  const profile = profileResponse.ok ? await profileResponse.json() : null;
+  // The GitHub token was only needed to read the profile; revoke it so no usable token outlives the sign-in.
+  await request(`https://api.github.com/applications/${encodeURIComponent(config.clientId)}/token`, {
+    method: "DELETE",
+    headers: { Accept: "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "shenming-site-admin",
+      Authorization: "Basic " + Buffer.from(`${config.clientId}:${config.secret}`).toString("base64") },
+    body: JSON.stringify({ access_token: token }),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(5000)
+  }).catch(() => null);
+  return Number.isSafeInteger(profile?.id) && String(profile.id) === config.owner;
 }
 
 export function adminCookieOptions(config: SiteAdminConfig, path: string, maxAge: number) {

@@ -14,17 +14,10 @@ async function main() {
     console.log("Skipping sample content on the production site.");
     return;
   }
-  await prisma.nezhaBillboard.createMany({
-    skipDuplicates: true,
-    data: [
-      { id: "official-brand", title: "神明便利貼品牌消息", kind: "notice", targetUrl: "https://shenming-sticky-notes.vercel.app/blog", assetPath: "/images/line-sticker-zhongshen-cover.png", published: true },
-      { id: "official-tee", title: "神明有在看文創 T-SHIRT", kind: "ad", targetUrl: "https://lin.ee/Po1DyM0", assetPath: "/images/shenming-watching-tee-01.jpg", sortOrder: 10, published: true }
-    ]
-  });
-  const [categoriesCount, contentsCount, postsCount, ordersCount] = await Promise.all([
-    prisma.category.count(), prisma.siteContent.count(), prisma.post.count(), prisma.order.count()
+  const [categoriesCount, contentsCount, postsCount] = await Promise.all([
+    prisma.category.count(), prisma.siteContent.count(), prisma.post.count()
   ]);
-  if (categoriesCount || contentsCount || postsCount || ordersCount) {
+  if (categoriesCount || contentsCount || postsCount) {
     console.log("Database already has content. Skipping seed.");
     return;
   }
@@ -156,24 +149,6 @@ async function main() {
         imageUrl: img("聯絡我們", "D9F4EA")
       }
     ]
-  });
-
-  const product = await prisma.product.findFirstOrThrow();
-  await prisma.order.create({
-    data: {
-      customer: "王小明",
-      email: "demo@example.com",
-      phone: "0912345678",
-      address: "台北市信義區保庇路 88 號",
-      note: "請幫我放一張發財祝福小卡",
-      status: "PAID",
-      subtotal: 258,
-      shippingFee: 60,
-      total: 318,
-      items: {
-        create: [{ productId: product.id, name: product.name, price: product.salePrice ?? product.price, quantity: 2, spec: "60張" }]
-      }
-    }
   });
 }
 

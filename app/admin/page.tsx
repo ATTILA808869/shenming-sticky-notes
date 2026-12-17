@@ -1,5 +1,5 @@
 import { deleteCategory, deletePost, saveCategory, savePost, saveShopLink, updateSiteContent } from "@/lib/actions";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink, Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { ImageField } from "@/components/ImageField";
 import { demoCategories, demoContents, demoPosts } from "@/lib/demo-data";
@@ -34,6 +34,22 @@ function TextArea({ name, label, defaultValue = "" }: { name: string; label: str
   );
 }
 
+/** One collapsible row of the admin list; opens itself when it is the item just saved. */
+function Row({ id, open, title, meta, children }: { id?: string; open?: boolean; title: string; meta?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <details id={id} open={open} className="admin-row group scroll-mt-36 rounded-lg border border-orange-100 bg-white">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-temple-red transition-transform group-open:rotate-90" />
+        <span className="min-w-0 flex-1 break-words font-bold">{title}</span>
+        {meta && <span className="shrink-0 text-xs text-neutral-600">{meta}</span>}
+      </summary>
+      <div className="border-t border-orange-100 p-4">{children}</div>
+    </details>
+  );
+}
+
+const contentLabels: Record<string, string> = { home: "首頁文字", about: "關於品牌", contact: "聯絡合作" };
+
 const categoryMessages: Record<string, string> = {
   deleted: "已刪除商品類別。",
   "in-use": "這個類別仍有商品，不能直接刪除，以免連帶移除商品與訂單紀錄。",
@@ -67,7 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   await requireSiteAdmin();
   const [{ carousel, category: categoryStatus, post: postStatus, shop: shopStatus, content: contentStatus, item, slug: savedSlug }, contents, categories, posts, slides, shopUrl] = await Promise.all([
     searchParams,
-    prisma.siteContent.findMany({ where: { key: { not: shopLinkKey }, NOT: [paperArtPrefix, homeCarouselPrefix].map(prefix => ({ key: { startsWith: prefix } })) },
+    prisma.siteContent.findMany({ where: { key: { not: shopLinkKey }, NOT: [paperArtPrefix, homeCarouselPrefix, "site-admin:"].map(prefix => ({ key: { startsWith: prefix } })) },
       orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
     prisma.category.findMany({ orderBy: { createdAt: "asc" } }).catch(() => demoCategories),
     prisma.post.findMany({ orderBy: { updatedAt: "desc" } }).catch(() => demoPosts),
@@ -78,9 +94,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <main className="container py-10">
       <div className="mb-6"><AdminHeader section="site" /></div>
+      <nav aria-label="後台區塊" className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 py-1 text-sm font-semibold">
+        {[["#site-content-admin", "網站內容"], ["#home-carousel", `首頁輪播${slides ? `（${slides.length}）` : ""}`],
+          ["#categories-admin", `商品類別（${categories.length}）`], ["#posts-admin", `文章（${posts.length}）`]].map(([href, label]) =>
+          <a key={href} href={href} className="shrink-0 rounded-full border border-orange-200 bg-white px-3 py-1.5 hover:border-temple-red">{label}</a>)}
+      </nav>
 
       <div className="grid gap-8">
-        <section className="temple-card p-6">
+        <section id="site-content-admin" className="temple-card scroll-mt-36 p-6">
           <h2 className="text-2xl font-black">網站內容</h2>
           <form id="shop-settings" action={saveShopLink} className="mt-5 grid scroll-mt-36 gap-3 rounded-lg border border-orange-100 p-4">
             <label className="grid min-w-0 max-w-2xl gap-2 text-sm font-semibold">
@@ -97,17 +118,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {shopStatus && Object.hasOwn(shopMessages, shopStatus) && <p role={shopStatus === "saved" ? "status" : "alert"}
               className={shopStatus === "saved" ? "text-sm text-emerald-800" : "text-sm text-red-700"}>{shopMessages[shopStatus]}</p>}
           </form>
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
+          <div className="mt-5 grid gap-2">
             {contents.map((content) => (
-              <form key={content.id} id={`content-${content.key}`} action={updateSiteContent} className="grid scroll-mt-36 gap-3 rounded-lg border border-orange-100 p-4">
+              <Row key={content.id} id={`content-${content.key}`} open={item === content.key} title={contentLabels[content.key] ?? content.key} meta={content.title}>
+              <form action={updateSiteContent} className="grid gap-3 md:grid-cols-2">
                 <input type="hidden" name="key" value={content.key} />
-                <Field name="title" label={`${content.key} 標題`} defaultValue={content.title} />
+                <Field name="title" label="標題" defaultValue={content.title} />
                 <Field name="subtitle" label="副標" defaultValue={content.subtitle} />
                 <TextArea name="body" label="內容" defaultValue={content.body} />
                 <ImageField name="imageUrl" label="圖片" defaultValue={content.imageUrl} />
-                {item === content.key && <Notice status={contentStatus} />}
+                {item === content.key && <div className="md:col-span-2"><Notice status={contentStatus} /></div>}
                 <SaveButton>儲存內容</SaveButton>
               </form>
+              </Row>
             ))}
           </div>
         </section>
@@ -119,7 +142,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {categoryStatus && Object.hasOwn(categoryMessages, categoryStatus) && <p role="status" className="mt-2 text-sm">{categoryMessages[categoryStatus]}</p>}
           {!item && <div className="mt-2"><Notice status={categoryStatus} slug={savedSlug} /></div>}
           <p className="mt-2 text-sm leading-6 text-neutral-600">商品列表顯示類別名稱、正方形圖片與簡短介紹；詳細內容與購買連結顯示在類別頁。</p>
-          <form action={saveCategory} className="mt-5 grid gap-3 rounded-lg bg-temple-cream p-4 md:grid-cols-2">
+          <div className="mt-5 grid gap-2">
+          <Row title="新增類別" meta={<Plus size={16} aria-label="新增" />}>
+          <form action={saveCategory} className="grid gap-3 md:grid-cols-2">
             <Field name="name" label="類別名稱" />
             <Field name="slug" label="網址代稱" />
             <Field name="purchaseUrl" label="連結網址" />
@@ -128,11 +153,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <TextArea name="content" label="商品內容介紹" />
             <SaveButton>新增類別</SaveButton>
           </form>
-          <div className="mt-5 grid gap-3">
+          </Row>
             {categories.map((category) => (
-              <form key={category.id} id={`category-${category.id}`} action={saveCategory}
-                className="grid scroll-mt-36 gap-3 rounded-lg border border-orange-100 p-4 lg:grid-cols-3">
-                <h3 className="break-words text-lg font-bold lg:col-span-3">{category.name}</h3>
+              <Row key={category.id} id={`category-${category.id}`} open={item === category.id} title={category.name} meta={`/categories/${category.slug}`}>
+              <form action={saveCategory} className="grid gap-3 lg:grid-cols-3">
                 <input type="hidden" name="id" value={category.id} />
                 <Field name="name" label="名稱" defaultValue={category.name} />
                 <Field name="slug" label="網址代稱" defaultValue={category.slug} />
@@ -146,6 +170,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </div>
                 {item === category.id && <div className="lg:col-span-3"><Notice status={categoryStatus} slug={savedSlug} /></div>}
               </form>
+              </Row>
             ))}
           </div>
         </section>
@@ -154,7 +179,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <h2 className="text-2xl font-black">文章布告管理</h2>
           {postStatus && Object.hasOwn(postMessages, postStatus) && <p role="status" className="mt-2 text-sm">{postMessages[postStatus]}</p>}
           {!item && <div className="mt-2"><Notice status={postStatus} slug={savedSlug} /></div>}
-          <form action={savePost} className="mt-5 grid gap-3 rounded-lg bg-temple-cream p-4 md:grid-cols-2">
+          <div className="mt-5 grid gap-2">
+          <Row title="新增文章" meta={<Plus size={16} aria-label="新增" />}>
+          <form action={savePost} className="grid gap-3 md:grid-cols-2">
             <Field name="title" label="文章標題" />
             <Field name="slug" label="網址代稱" />
             <Field name="excerpt" label="摘要" />
@@ -163,9 +190,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="published" defaultChecked /> 發布</label>
             <SaveButton>新增文章</SaveButton>
           </form>
-          <div className="mt-5 grid gap-3">
+          </Row>
             {posts.map((post) => (
-              <form key={post.id} id={`post-${post.id}`} action={savePost} className="grid scroll-mt-36 gap-3 rounded-lg border border-orange-100 p-4 lg:grid-cols-3">
+              <Row key={post.id} id={`post-${post.id}`} open={item === post.id} title={post.title}
+                meta={`${post.published ? "已發布" : "草稿"} · ${post.updatedAt.toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei" })}`}>
+              <form action={savePost} className="grid gap-3 lg:grid-cols-3">
                 <input type="hidden" name="id" value={post.id} />
                 <Field name="title" label="標題" defaultValue={post.title} />
                 <Field name="slug" label="網址代稱" defaultValue={post.slug} />
@@ -179,6 +208,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                 </div>
                 {item === post.id && <div className="lg:col-span-3"><Notice status={postStatus} slug={savedSlug} /></div>}
               </form>
+              </Row>
             ))}
           </div>
         </section>
