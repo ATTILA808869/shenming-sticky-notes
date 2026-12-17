@@ -19,7 +19,7 @@ export function BrandVisual({ src, alt, fallback, priority = false, sizes = "(mi
   const onError = () => { if (source) setFailed(previous => [...previous, source]); };
   const imageAlt = source === src ? alt : "神明便利貼";
   return <div className={`brand-visual ${className}`}>
-    {!source ? <ImageOff aria-hidden="true" size={28} strokeWidth={1.5} /> : source.startsWith("/api/") || !source.startsWith("/") ? (
+    {!source ? <ImageOff aria-hidden="true" size={28} strokeWidth={1.5} /> : source.startsWith("/api/") || source.startsWith("/media/") || !source.startsWith("/") ? (
       // Uploaded CMS images are already encoded; external images keep their existing source.
       // eslint-disable-next-line @next/next/no-img-element
       <img key={source} src={source} alt={imageAlt} onError={onError} className="absolute inset-0 h-full w-full object-contain"

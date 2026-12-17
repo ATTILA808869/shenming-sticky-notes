@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/paper-art": ["./paper-art-decorator-mobile.html"],
-    "/api/paper-art/cards/\\[id\\]": ["./public/images/**/*", "./public/uploads/**/*"]
+    "/api/paper-art/cards/\\[id\\]": ["./public/images/**/*", "./public/uploads/**/*"],
+    "/og/\\[kind\\]/\\[slug\\]": ["./public/images/**/*", "./public/uploads/**/*"]
   },
   async redirects() {
     // Search Console may still hold the old hand-written sitemap; send it to the generated one.

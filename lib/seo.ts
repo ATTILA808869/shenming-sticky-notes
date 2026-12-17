@@ -17,19 +17,23 @@ export function shareImage(...candidates: (string | null | undefined)[]) {
   return candidates.find(src => src && (src.startsWith("/") || src.startsWith("https://"))) ?? fallbackImage;
 }
 
-type PageMeta = { title: string; description?: string | null; path: string; image?: string | null; type?: "website" | "article";
+type PageMeta = { title: string; description?: string | null; path: string; image?: string | null; card?: string; type?: "website" | "article";
   publishedTime?: Date; modifiedTime?: Date };
 
-export function pageMetadata({ title, description, path, image, type = "website", publishedTime, modifiedTime }: PageMeta): Metadata {
+/** The generated 1200×630 picture for a post or category; the version makes link previews refetch after an edit. */
+export const shareCard = (kind: "post" | "category", slug: string, updated?: Date) =>
+  `/og/${kind}/${encodeURIComponent(slug)}${updated ? `?v=${updated.getTime().toString(36)}` : ""}`;
+
+export function pageMetadata({ title, description, path, image, card, type = "website", publishedTime, modifiedTime }: PageMeta): Metadata {
   const summary = summarize(description) || defaultDescription;
   const shareTitle = `${title}｜${siteName}`;
-  const picture = shareImage(image);
+  const picture = card ?? shareImage(image);
   return {
     title, description: summary, alternates: { canonical: path },
     openGraph: { title: shareTitle, description: summary, url: path, siteName, locale: "zh_TW", type,
-      images: [{ url: picture, alt: title }],
+      images: [card ? { url: card, width: 1200, height: 630, alt: title } : { url: picture, alt: title }],
       ...(publishedTime && { publishedTime: publishedTime.toISOString() }),
       ...(modifiedTime && { modifiedTime: modifiedTime.toISOString() }) },
-    twitter: { card: picture === fallbackImage ? "summary" : "summary_large_image", title: shareTitle, description: summary, images: [picture] }
+    twitter: { card: card || picture !== fallbackImage ? "summary_large_image" : "summary", title: shareTitle, description: summary, images: [picture] }
   };
 }

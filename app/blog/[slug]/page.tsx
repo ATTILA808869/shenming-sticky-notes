@@ -2,7 +2,7 @@ import { BrandLink, Breadcrumbs } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { pageMetadata } from "@/lib/seo";
+import { pageMetadata, shareCard } from "@/lib/seo";
 import { getPostBySlug } from "@/lib/storefront-data";
 
 type PostPageProps = { params: Promise<{ slug: string }> };
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
   }
 
   return pageMetadata({ title: post.title, description: post.excerpt || post.content, path: `/blog/${post.slug}`,
-    image: post.coverUrl, type: "article", publishedTime: post.createdAt, modifiedTime: post.updatedAt });
+    card: shareCard("post", post.slug, post.updatedAt), type: "article", publishedTime: post.createdAt, modifiedTime: post.updatedAt });
 }
 
 export default async function PostPage({ params }: PostPageProps) {

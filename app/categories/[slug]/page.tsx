@@ -5,7 +5,7 @@ import { BrandLink, BrandSectionTitle, EditorialCard, PageIntro } from "@/compon
 import { ProductGallery } from "@/components/ProductGallery";
 import { brand, brandMedia, collections } from "@/lib/brand-config";
 import { splitList } from "@/lib/format";
-import { pageMetadata } from "@/lib/seo";
+import { pageMetadata, shareCard } from "@/lib/seo";
 import { getCategoryBySlug } from "@/lib/storefront-data";
 
 const parent = { label: "文創商品", href: "/categories" };
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const extra = collection(slug);
   if (!category && !extra) return {};
   const name = category?.name ?? extra?.title ?? "";
-  return pageMetadata({ title: name, path: `/categories/${slug}`, image: category?.imageUrl ?? extra?.image,
+  return pageMetadata({ title: name, path: `/categories/${slug}`, card: shareCard("category", slug, category?.updatedAt),
     description: category?.description || category?.content || extra?.description || `神明便利貼「${name}」系列文創商品。` });
 }
 

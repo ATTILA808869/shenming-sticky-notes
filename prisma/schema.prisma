@@ -27,6 +27,15 @@ model SiteTrafficView {
   @@index([day])
 }
 
+model SiteImage {
+  id        String   @id @db.VarChar(32)
+  mime      String   @db.VarChar(32)
+  bytes     Bytes
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+}
+
 model SiteDataMigration {
   key       String   @id
   appliedAt DateTime @default(now())

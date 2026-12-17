@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { maxCarouselUploadBytes, prepareCarouselImage } from "@/lib/home-carousel-image";
 import { siteAdminAuthorized } from "@/lib/site-admin";
+import { encodeSiteImage, maxSiteImageUploadBytes, storeSiteImage } from "@/lib/site-image";
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -32,11 +33,18 @@ export async function POST(request: Request) {
   if (!file.type.startsWith("image/")) {
     return NextResponse.json({ error: "只能上傳圖片檔（PNG、JPG、WebP）。" }, { status: 400 });
   }
-  if (file.size > 1_500_000) {
-    return NextResponse.json({ error: "圖片超過 1.5 MB 上限，請壓縮後再上傳。" }, { status: 400 });
+  if (file.size > maxSiteImageUploadBytes) {
+    return NextResponse.json({ error: "圖片超過 4 MB 上限，請壓縮後再上傳。" }, { status: 400 });
   }
-
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const dataUrl = `data:${file.type || "image/png"};base64,${bytes.toString("base64")}`;
-  return NextResponse.json({ url: dataUrl });
+  let image: Awaited<ReturnType<typeof encodeSiteImage>>;
+  try {
+    image = await encodeSiteImage(Buffer.from(await file.arrayBuffer()));
+  } catch {
+    return NextResponse.json({ error: "無法讀取這張圖片，請改用 PNG、JPG 或 WebP。" }, { status: 400 });
+  }
+  try {
+    return NextResponse.json({ url: await storeSiteImage(image) });
+  } catch {
+    return NextResponse.json({ error: "圖片沒有存進網站，請稍後再試。" }, { status: 500 });
+  }
 }
