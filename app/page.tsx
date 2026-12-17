@@ -3,7 +3,7 @@ import { Badge, Layers3, MessageCircle, Shirt, Sparkles, SquareStack } from "luc
 import { BrandLink, BrandSectionTitle, EditorialCard } from "@/components/BrandContent";
 import { BrandVisual } from "@/components/BrandVisual";
 import { HeroImageCarousel } from "@/components/HeroImageCarousel";
-import { brand, brandMedia, collections, quickLinks } from "@/lib/brand-config";
+import { brand, brandMedia, quickLinks } from "@/lib/brand-config";
 import { getCarouselEntries } from "@/lib/home-carousel-data";
 import { getCategories, getHomeContent, getPosts } from "@/lib/storefront-data";
 
@@ -18,11 +18,12 @@ export default async function HomePage() {
   const [home, slides, categories, posts] = await Promise.all([
     getHomeContent(), getCarouselEntries().catch(() => []), getCategories(), getPosts(2)
   ]);
-  const featured = ["study-work", "fortune", "spring"].flatMap(slug => {
-    const category = categories.find(item => item.slug === slug);
-    if (category) return [{ slug, title: category.name, summary: category.description, image: category.imageUrl }];
-    return slug === "spring" ? [{ slug, title: collections.spring.title, summary: collections.spring.description, image: collections.spring.image }] : [];
-  });
+  const spring = categories.find(item => item.id === "site-spring-002") ?? categories.find(item => item.slug === "spring");
+  const featured = [
+    categories.find(item => item.slug === "study-work"),
+    categories.find(item => item.slug === "fortune"),
+    spring
+  ].filter(item => item !== undefined);
   const structuredData = {
     "@context": "https://schema.org", "@type": "Organization", name: brand.name,
     url: "https://shenming-sticky-notes.vercel.app", logo: "https://shenming-sticky-notes.vercel.app" + brand.logo,
@@ -33,7 +34,7 @@ export default async function HomePage() {
     <HeroImageCarousel slides={slides} title={home?.title || brand.name} subtitle={home?.subtitle || "讓信仰圍繞在你的生活。"}
       body={home?.body} fallback={home?.imageUrl && !home.imageUrl.includes("placehold.co") ? home.imageUrl : brandMedia.heroFallback} />
     <nav className="brand-shortcuts" aria-label="商品快捷入口">
-      {quickLinks.map(item => {
+      {quickLinks(spring).map(item => {
         const Icon = icons[item.icon];
         const art = item.image ? <BrandVisual src={item.image} alt="" /> : <Icon aria-hidden="true" strokeWidth={1.7} />;
         return item.href.startsWith("https://")
@@ -53,7 +54,7 @@ export default async function HomePage() {
     <section className="brand-section">
       <BrandSectionTitle title="文創商品" subtitle="從紙藝配件到日常周邊。" href="/categories" />
       <div className="brand-grid brand-grid-three">{featured.map(item => <EditorialCard key={item.slug}
-        href={`/categories/${item.slug}`} title={item.title} summary={item.summary} image={item.image} label="查看商品" />)}</div>
+          href={`/categories/${item.slug}`} title={item.name} summary={item.description} image={item.imageUrl} label="查看商品" />)}</div>
     </section>
     <section className="brand-section">
       <BrandSectionTitle title="神明布告欄" subtitle="神明小知識與品牌消息。" href="/blog" />

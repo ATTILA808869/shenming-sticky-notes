@@ -99,7 +99,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <section id="categories-admin" className="temple-card scroll-mt-36 p-6">
           <h2 className="text-2xl font-black">商品類別管理</h2>
           {categoryStatus && Object.hasOwn(categoryMessages, categoryStatus) && <p role="status" className="mt-2 text-sm">{categoryMessages[categoryStatus]}</p>}
-          <p className="mt-2 text-sm leading-6 text-neutral-600">新增類別名稱、介紹、正方形圖片、商品內容介紹與購買連結。前台列表只會顯示圖片與商品名稱。</p>
+          <p className="mt-2 text-sm leading-6 text-neutral-600">商品列表顯示類別名稱、正方形圖片與簡短介紹；詳細內容與購買連結顯示在類別頁。</p>
           <form action={saveCategory} className="mt-5 grid gap-3 rounded-lg bg-temple-cream p-4 md:grid-cols-2">
             <Field name="name" label="類別名稱" />
             <Field name="slug" label="網址代稱" />
@@ -111,10 +111,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </form>
           <div className="mt-5 grid gap-3">
             {categories.map((category) => (
-              <form key={category.id} action={saveCategory} className="grid gap-3 rounded-lg border border-orange-100 p-4 lg:grid-cols-3">
+              <form key={category.id} id={`category-${category.slug}`} action={saveCategory}
+                className="grid scroll-mt-36 gap-3 rounded-lg border border-orange-100 p-4 lg:grid-cols-3">
+                <h3 className="break-words text-lg font-bold lg:col-span-3">{category.name}</h3>
                 <input type="hidden" name="id" value={category.id} />
                 <Field name="name" label="名稱" defaultValue={category.name} />
-                <Field name="slug" label="Slug" defaultValue={category.slug} />
+                <Field name="slug" label="網址代稱" defaultValue={category.slug} />
                 <Field name="purchaseUrl" label="連結網址" defaultValue={category.purchaseUrl} />
                 <ImageField name="imageUrl" label="正方形圖片" defaultValue={category.imageUrl} />
                 <TextArea name="description" label="簡短介紹" defaultValue={category.description} />

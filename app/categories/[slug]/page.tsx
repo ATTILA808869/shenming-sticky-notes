@@ -11,7 +11,7 @@ const parent = { label: "文創商品", href: "/categories" };
 const categoryBySlug = cache(getCategoryBySlug);
 type Props = { params: Promise<{ slug: string }> };
 function collection(slug: string) {
-  return slug === "spring" || slug === "apparel" ? collections[slug] : undefined;
+  return slug === "apparel" ? collections[slug] : undefined;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -42,7 +42,6 @@ export default async function CategoryPage({ params }: Props) {
         {description && <h2>{description}</h2>}
         {category?.content && <p className="whitespace-pre-line">{category.content}</p>}
         {extra === collections.apparel && !category?.content && <p>不能做壞事要乖乖，因為「神明有在看」。</p>}
-        {extra === collections.spring && !category?.imageUrl && !extra.image && <p>正式商品圖及購買連結待公布。</p>}
         <div className="flex flex-wrap gap-2">
           {purchase ? <BrandLink href={purchase}>{extra === collections.apparel ? "至 LINE 預購" : "前往購買"}</BrandLink>
             : <BrandLink href="/contact">聯絡詢問</BrandLink>}

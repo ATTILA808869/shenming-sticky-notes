@@ -27,6 +27,11 @@ model SiteTrafficView {
   @@index([day])
 }
 
+model SiteDataMigration {
+  key       String   @id
+  appliedAt DateTime @default(now())
+}
+
 model Category {
   id          String    @id @default(cuid())
   name        String

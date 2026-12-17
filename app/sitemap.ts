@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
+import { prisma } from "@/lib/prisma";
 
 const baseUrl = "https://shenming-sticky-notes.vercel.app";
+export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const categories = await prisma.category.findMany({ select: { slug: true } }).catch(() => []);
+  const paths = new Set([...categories.map(item => `/categories/${item.slug}`), "/categories/apparel", "/paper-art"]);
   return [
     {
       url: baseUrl,
@@ -24,7 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.8
     },
-    ...["/categories/spring", "/categories/apparel", "/paper-art"].map(path => ({
+    ...Array.from(paths, path => ({
       url: baseUrl + path, changeFrequency: "monthly" as const, priority: 0.7
     })),
     {
