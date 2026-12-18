@@ -79,3 +79,4 @@ body>a{color:#ead1ab}
   input[type=file]{width:100%}
 }
 @media(max-width:899px) and (max-height:500px){#stage{position:relative}canvas{height:200px}}
+.desk-only{display:none}

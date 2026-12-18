@@ -3,7 +3,14 @@ const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const isOfficial=location.protocol!=='file:' && location.pathname.replace(/\/$/,'')==='/paper-art';
 const mobileTools=matchMedia('(max-width:639px), (pointer:coarse) and (orientation:landscape) and (max-width:999px)');
 const isMobileStudio=()=>document.body.classList.contains('paper-studio')&&mobileTools.matches;
+// Computers get a full-height workbench: tabs and materials on the left, the
+// adjust panel floating over the preview, and mouse, trackpad and keyboard controls.
+const desktopTools=matchMedia('(min-width:1000px)');
+const finePointer=matchMedia('(hover:hover) and (pointer:fine)');
+const isDesktopStudio=()=>document.body.classList.contains('paper-studio')&&desktopTools.matches;
 function showMobilePanel(panel,focus=false){
+ // The adjust and export panels float over the preview on computers, so the side tabs skip them.
+ if(isDesktopStudio()&&(panel==='adjust'||panel==='export'))panel='catalog';
  if(document.body.dataset.mobilePanel===panel&&!focus)return;
  document.body.dataset.mobilePanel=panel;
  for(const button of document.querySelectorAll('#mobile-panels [data-panel]')){
@@ -20,9 +27,11 @@ if(isOfficial){
  for(const button of panels.querySelectorAll('button')){
    button.onclick=()=>showMobilePanel(button.dataset.panel);
  }
+ desktopTools.addEventListener('change',()=>showMobilePanel(document.body.dataset.mobilePanel||'catalog'));
  for(const surface of [canvas,document.getElementById('card-list')]){
    surface.addEventListener('contextmenu',event=>event.preventDefault());
-   surface.addEventListener('dragstart',event=>event.preventDefault());
+   // With a mouse, a material can be dragged from the list onto the preview.
+   surface.addEventListener('dragstart',event=>{if(surface===canvas||!event.target.closest?.('[draggable=true]'))event.preventDefault()});
  }
  document.getElementById('home').hidden=false;
  document.getElementById('workspace').hidden=true;
@@ -59,6 +68,7 @@ function schedule(){
  });
 }
 function draw(showSelection=true){
+ updateViewStatus();
   const w=canvas.clientWidth,h=canvas.clientHeight,s=viewSize(w,h);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  if(meshScene&&hasMesh()){
@@ -141,6 +151,22 @@ function draw(showSelection=true){
 
 }
 function scale(k){zoom=Math.min(2.5,Math.max(.6,zoom*k));schedule()}
+function clampPan(){
+ const reach=.6*Math.max(1,zoom);
+ panX=Math.max(-canvas.width*reach,Math.min(canvas.width*reach,panX));
+ panY=Math.max(-canvas.height*reach,Math.min(canvas.height*reach,panY));
+}
+// Zoom toward the mouse, so the spot under the cursor stays under the cursor.
+function zoomAt(k,point){
+ const before=zoom;scale(k);
+ if(!point)return;
+ const f=zoom/before,[x,y]=localPoint(point),cx=x-canvas.width/2,cy=y-canvas.height/2;
+ panX=cx-(cx-panX)*f;panY=cy-(cy-panY)*f;clampPan();
+}
+function updateViewStatus(){
+ const label=document.getElementById('zoom-level');
+ if(label)label.value=Math.round(zoom*100)+'%';
+}
 function boxOf(points){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  return {l:Math.min(...xs),t:Math.min(...ys),r:Math.max(...xs),b:Math.max(...ys)};
@@ -185,7 +211,7 @@ function handleAt(x,y){
    if(Math.hypot(x-handle.x,y-handle.y)<=(inside?HANDLE_RADIUS:HANDLE_HIT))return handle.kind;
  }
 }
-function resetView(){stopInertia();[a,b]=oblique();zoom=1;panX=panY=0;schedule()}
+function resetView(){stopInertia();viewIndex=0;[a,b]=oblique();zoom=1;panX=panY=0;markViewPreset(0);schedule()}
 function stopInertia(){if(inertia){cancelAnimationFrame(inertia);inertia=undefined}}
 function startInertia(vx,vy){
  // Keep the view turning briefly after a flick, like common 3D viewers.
@@ -242,15 +268,23 @@ function twoFingers(){
  return {distance:Math.hypot(p[0]-q[0],p[1]-q[1]),angle:Math.atan2(q[1]-p[1],q[0]-p[0]),mid:[(p[0]+q[0])/2,(p[1]+q[1])/2]};
 }
 const wrapAngle=value=>(((value%360)+540)%360)-180;
+let spaceHeld=false;
 canvas.onpointerdown=e=>{
- if(e.button!==0||pointers.size>=2)return;
+ // Mouse: right or middle button, Shift-drag or Space-drag moves the whole view.
+ const pan=e.pointerType==='mouse'&&(e.button===1||e.button===2||(e.button===0&&(e.shiftKey||spaceHeld)));
+ if((e.button!==0&&!pan)||pointers.size>=2)return;
  stopInertia();hideHint();
  pointers.set(e.pointerId,coords(e));
  canvas.setPointerCapture(e.pointerId);
+ if(pan){
+   e.preventDefault();
+   drag={id:e.pointerId,mode:'pan',touch:false,point:coords(e),start:coords(e),moved:false};
+   canvas.style.cursor='grabbing';return;
+ }
  if(pointers.size===2){
    // Two fingers: pinch to zoom, move to pan; twist turns the selected decoration.
    const item=selected();
-   gesture={...twoFingers(),item,origin:item?.turn??0,twist:0};
+   gesture={...twoFingers(),item,origin:item?.turn??0,twist:0,remembered:false};
    drag=undefined;return;
  }
  if(frame!==undefined)draw();
@@ -284,7 +318,7 @@ canvas.onpointermove=e=>{
    if(gesture.item&&activeItems.includes(gesture.item)){
      gesture.twist+=wrapAngle((next.angle-gesture.angle)*180/Math.PI);
      // Ignore the small twist that comes with an ordinary pinch.
-     if(Math.abs(gesture.twist)>6){gesture.item.turn=Math.round(wrapAngle(gesture.origin+gesture.twist));fieldsDirty=true}
+     if(Math.abs(gesture.twist)>6){if(!gesture.remembered){gesture.remembered=true;remember()}gesture.item.turn=Math.round(wrapAngle(gesture.origin+gesture.twist));fieldsDirty=true}
    }
    Object.assign(gesture,{distance:next.distance,angle:next.angle,mid:next.mid});
    schedule();return;
@@ -292,9 +326,13 @@ canvas.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return;
  const dx=e.clientX-drag.start[0],dy=e.clientY-drag.start[1];
  if(!drag.moved&&Math.hypot(dx,dy)<(drag.touch?6:3))return;
+ if(!drag.moved&&drag.item&&['move','height','rotate'].includes(drag.mode))remember();
  drag.moved=true;
  const {mode,item,origin,ca,sa,cb,sb,units,rect}=drag;
- if(item&&mode==='move'){
+ if(mode==='pan'){
+   panX+=e.clientX-drag.point[0];panY+=e.clientY-drag.point[1];clampPan();
+   drag.point=coords(e);
+ }else if(item&&mode==='move'){
    // Slide along the floor of the current layer so height never changes by accident.
    const u=dx*canvas.width/rect.width*units,v=-dy*canvas.height/rect.height*units;
    const forward=v/Math.max(.5,Math.abs(sb));
@@ -312,6 +350,7 @@ canvas.onpointermove=e=>{
    fieldsDirty=true;
  }else if(mode==='orbit'){
    const sensitivity=drag.touch?.008:.009;
+   clearViewPreset();
    const mx=e.clientX-drag.point[0],my=e.clientY-drag.point[1],dt=Math.max(1,e.timeStamp-drag.time);
    a+=mx*sensitivity;b=Math.max(-1.53,Math.min(1.56,b+my*sensitivity));
    drag.velocity=[mx*sensitivity*16/dt,my*sensitivity*16/dt];
@@ -327,7 +366,7 @@ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
  canvas.style.cursor='grab';
  if(!ended||e.type!=='pointerup')return;
  if(ended.moved){
-   if(ended.mode==='orbit'&&ended.touch&&e.timeStamp-ended.time<120)startInertia(...ended.velocity);
+   if(ended.mode==='orbit'&&e.timeStamp-ended.time<120)startInertia(...ended.velocity);
    return;
  }
  if(ended.mode==='delete'){el('remove').click();return}
@@ -338,18 +377,55 @@ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
  lastTap={time:now,x,y};
  if(ended.touch)sync(-1);
 };
-canvas.addEventListener('wheel',e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))},{passive:false});
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();stopInertia();hideHint();
+ const unit=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1,dx=e.deltaX*unit,dy=e.deltaY*unit;
+ // A sideways trackpad swipe (or Shift + wheel) turns the view; wheel and pinch zoom at the cursor.
+ if(!e.ctrlKey&&Math.abs(dx)>Math.abs(dy)){a+=dx*.004;clearViewPreset();schedule();return}
+ zoomAt(Math.exp(-Math.max(-120,Math.min(120,dy))*(e.ctrlKey?.01:.0015)),coords(e));
+},{passive:false});
+// Mouse hover: show what a press will do before it happens.
+const hoverCursors={height:['ns-resize','上下拖曳調整高度'],rotate:['grab','拖曳轉動朝向'],delete:['pointer','移除此素材'],
+ item:['move','拖曳移動素材'],empty:['grab','']};
+let hoverEvent,hoverTimer;
+function updateHover(){
+ hoverTimer=undefined;
+ if(!hoverEvent||pointers.size)return;
+ const [lx,ly]=localPoint(coords(hoverEvent));
+ const kind=spaceHeld||hoverEvent.shiftKey?'empty':(selected()&&handleAt(lx,ly))||(pickAt(hoverEvent)?'item':'empty');
+ const [cursor,title]=hoverCursors[kind];
+ canvas.style.cursor=cursor;
+ if(canvas.title!==title)canvas.title=title;
+}
+canvas.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse'||pointers.size)return;
+ hoverEvent=e;hoverTimer??=setTimeout(updateHover,40);
+});
+canvas.addEventListener('pointerleave',()=>{hoverEvent=undefined;canvas.title=''});
 const oblique=()=>hasMesh()?[.53,.34]:[.42,.43];
 const viewPresets=()=>[oblique(),[0,.12],[Math.PI/2,.15],[0,1.56]],viewNames=['斜視','正面','側面','俯視'];
 let viewIndex=0;
-function showView(i){stopInertia();viewIndex=i;[a,b]=viewPresets()[i];zoom=1;panX=panY=0;draw()}
-document.querySelectorAll('#views button').forEach((button,i)=>button.onclick=()=>{if(i>3){scale(i===4?1.15:.87);return}showView(i)});
+function showView(i){stopInertia();viewIndex=i;[a,b]=viewPresets()[i];zoom=1;panX=panY=0;markViewPreset(i);draw()}
+function markViewPreset(i){
+ document.querySelectorAll('#views button').forEach((button,j)=>{if(j<4)button.setAttribute('aria-pressed',String(i===j))});
+}
+function clearViewPreset(){markViewPreset(-1)}
+document.querySelectorAll('#views button').forEach((button,i)=>{
+ button.type='button';
+ button.onclick=()=>{if(i>3){scale(i===4?1.15:.87);return}showView(i)};
+ if(i>3){button.dataset.zoom=i===4?'in':'out';button.title=(i===4?'放大':'縮小')+'（'+(i===4?'+':'−')+'）'}
+ else button.title=button.textContent+'（'+(i+1)+'）';
+});
 document.getElementById('view-cycle').onclick=()=>{
  const next=(viewIndex+1)%viewNames.length;showView(next);
  document.getElementById('view-cycle').textContent=viewNames[next];
 };
 document.getElementById('view-reset').onclick=()=>{viewIndex=0;document.getElementById('view-cycle').textContent='視角';resetView()};
 if(matchMedia('(pointer:coarse)').matches){hint.hidden=false;setTimeout(hideHint,7000)}
+else if(finePointer.matches&&document.body.classList.contains('paper-studio')){
+ hint.textContent='拖曳旋轉・右鍵拖曳平移・滾輪縮放・按 ? 看快捷鍵';
+ hint.hidden=false;setTimeout(hideHint,9000);
+}
 
 const el=id=>document.getElementById(id), placements=new Map([['0',[]],['1',[]]]), fields=['x','y','z','turn','roll'];
 const bounded=(field,value)=>Math.max(Number(el(field).min),Math.min(Number(el(field).max),value));
@@ -430,18 +506,20 @@ el('base').onchange=()=>{
  updateBaseSize();
  if(!placements.has(key))placements.set(key,[]);
  activeItems=placements.get(key);
+ editHistory.undo.length=editHistory.redo.length=0;updateHistoryButtons();
  drag=undefined;hitLayers=[];sync();
 };
 el('pick').onchange=()=>sync(el('pick').selectedIndex);
 fields.forEach(k=>el(k).oninput=()=>{
  const item=selected();
  if(!item||el(k).disabled){updateFields();return}
+ remember('field:'+k);
  item[k]=Number(el(k).value);
  updateStep(k,item);
  if(k==='roll')updateRollAngle(item);
  schedule();
 });
-el('remove').onclick=()=>{if(selected()){const i=el('pick').selectedIndex;activeItems.splice(i,1);sync(i)}};
+el('remove').onclick=()=>{if(selected()){remember();const i=el('pick').selectedIndex;activeItems.splice(i,1);sync(i)}};
 async function addPictures(event){
  const files=[...event.target.files], target=base, items=activeItems;
  event.target.value='';
@@ -471,6 +549,7 @@ async function placePicture(url,name,model,items,widthCm){
  const width=typeof widthCm==='number'&&Number.isFinite(widthCm)
    ?widthCm/100:Math.min(.09,.14*picture.width/picture.height);
  const scale=baseScales[model],x=[0,-.042,.042,-.084,.084][items.length%5]*scale;
+ if(items===activeItems)remember();
  items.push({name,image:picture,x,y:model===0?baseHeights[model]:.188*scale,z:model===0?0:.126*scale,width,turn:0,roll:0});
 }
 
@@ -485,6 +564,7 @@ async function placeAccessory(entry,model,items){
  }
  const mesh=await accessoryMeshes.get(entry.model),count=items.filter(item=>item.mesh).length;
  const scale=baseScales[model],offset=[0,-.048,.048,-.09,.09][count%5];
+ if(items===activeItems)remember();
  items.push({name:entry.name,mesh,x:bounded('x',model===0?offset:.109*scale+offset),
    y:model===0?baseHeights[model]:.022*scale,z:(model===0?.005:.075)*scale,
    width:entry.initialWidth,turn:0});
@@ -511,6 +591,12 @@ function showOfficialCards(cards,canPlace,options){
      const image=new Image();
      image.src=card.image;image.alt='';image.loading='lazy';image.draggable=false;
      button.type='button';
+     button.dataset.cardId=card.id;
+     if(finePointer.matches){
+       button.draggable=true;
+       button.title='點一下加入，或拖曳到預覽區';
+       button.ondragstart=event=>{event.dataTransfer.setData('application/x-paper-card',card.id);event.dataTransfer.effectAllowed='copy'};
+     }
      button.append(image,document.createTextNode(card.name));
      button.disabled=!canPlace;
      button.onclick=async()=>{
@@ -718,4 +804,169 @@ if(isOfficial){
 }else{
  exportStatus.textContent='請從官網試搭頁下載附浮水印的示意圖。';
 }
+
+// Undo and redo for placing, moving, adjusting and removing decorations.
+const editHistory={undo:[],redo:[],tag:'',time:0};
+const snapshot=()=>({items:activeItems,state:activeItems.map(item=>({...item})),index:el('pick').selectedIndex});
+function remember(tag=''){
+ const now=performance.now();
+ // A run of slider moves or key presses on the same control counts as one step.
+ if(tag&&tag===editHistory.tag&&now-editHistory.time<800){editHistory.time=now;return}
+ editHistory.tag=tag;editHistory.time=now;
+ editHistory.undo.push(snapshot());
+ if(editHistory.undo.length>100)editHistory.undo.shift();
+ editHistory.redo.length=0;
+ updateHistoryButtons();
+}
+function stepHistory(from,to){
+ const entry=from.pop();
+ editHistory.tag='';
+ if(!entry||entry.items!==activeItems){updateHistoryButtons();return}
+ to.push(snapshot());
+ activeItems.splice(0,activeItems.length,...entry.state.map(item=>({...item})));
+ sync(entry.index);updateHistoryButtons();
+}
+const undo=()=>stepHistory(editHistory.undo,editHistory.redo),redo=()=>stepHistory(editHistory.redo,editHistory.undo);
+function updateHistoryButtons(){
+ const undoButton=document.getElementById('undo'),redoButton=document.getElementById('redo');
+ if(undoButton)undoButton.disabled=!editHistory.undo.length;
+ if(redoButton)redoButton.disabled=!editHistory.redo.length;
+}
+function duplicateSelected(){
+ const item=selected();
+ if(!item)return;
+ remember();
+ activeItems.push({...item,x:bounded('x',item.x+.02),z:bounded('z',item.z+.02)});
+ sync(activeItems.length-1);
+}
+// Move the selection relative to the current view, so "right" is always right on screen.
+function nudge(right,forward,big){
+ const item=selected();
+ if(!item)return;
+ remember('nudge');
+ const step=big?.01:.002,ca=Math.cos(a),sa=Math.sin(a);
+ item.x=bounded('x',item.x+step*(right*ca-forward*sa));
+ item.z=bounded('z',item.z+step*(-right*sa-forward*ca));
+ fieldsDirty=true;schedule();
+}
+function adjustSelected(field,amount){
+ const item=selected();
+ if(!item)return;
+ remember('key:'+field);
+ item[field]=field==='y'?bounded('y',item.y+amount):Math.round(wrapAngle(item[field]+amount));
+ fieldsDirty=true;schedule();
+}
+const desktopShortcuts=[
+ ['拖曳空白處','旋轉視角'],['右鍵、Shift 或空白鍵＋拖曳','平移視角'],['滾輪／觸控板雙指捏合','縮放（以游標為中心）'],
+ ['觸控板左右滑','水平轉動'],['點素材','選取並出現把手'],['雙擊空白處','回到預設視角'],
+ ['← → ↑ ↓','移動素材（Shift 加大）'],['PageUp／PageDown','調整高度'],['Q／E','轉動朝向（Shift 微調）'],
+ ['Delete','移除素材'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
+ ['Esc','取消選取'],['1–4','斜視／正面／側面／俯視'],['+ ／ −','放大／縮小'],['0','重置視角']
+];
+let shortcutHelp;
+function toggleShortcuts(force){
+ if(!shortcutHelp)return;
+ const open=force??shortcutHelp.hidden;
+ shortcutHelp.hidden=!open;
+ document.getElementById('shortcut-button')?.setAttribute('aria-expanded',String(open));
+}
+if(document.body.classList.contains('paper-studio')){
+ const views=el('views'),wrap=el('canvas-wrap');
+ views.setAttribute('role','toolbar');views.setAttribute('aria-label','視角工具');
+ const tool=(id,text,label,onclick)=>{
+   const button=document.createElement('button');
+   button.type='button';button.id=id;button.className='desk-only';button.textContent=text;
+   button.setAttribute('aria-label',label);button.title=label;button.onclick=onclick;
+   return button;
+ };
+ const zoomLabel=document.createElement('output');
+ zoomLabel.id='zoom-level';zoomLabel.className='desk-only';zoomLabel.setAttribute('aria-label','縮放比例');
+ zoomLabel.title='點一下回到 100%';
+ zoomLabel.onclick=()=>{zoom=1;panX=panY=0;schedule()};
+ views.querySelector('[data-zoom=out]').after(zoomLabel);
+ views.append(
+   tool('view-home','重置','重置視角（0）',()=>resetView()),
+   tool('undo','\u21b6','復原（Ctrl／⌘＋Z）',undo),
+   tool('redo','\u21b7','重做（Ctrl／⌘＋Shift＋Z）',redo),
+   tool('shortcut-button','?','快捷鍵（?）',()=>toggleShortcuts())
+ );
+ el('shortcut-button').setAttribute('aria-expanded','false');
+ el('shortcut-button').setAttribute('aria-controls','shortcut-help');
+ updateHistoryButtons();markViewPreset(0);
+ shortcutHelp=document.createElement('section');
+ shortcutHelp.id='shortcut-help';shortcutHelp.hidden=true;shortcutHelp.setAttribute('aria-label','快捷鍵');
+ const title=document.createElement('h2');title.textContent='滑鼠與鍵盤操作';
+ const close=document.createElement('button');close.type='button';close.textContent='\u00d7';close.setAttribute('aria-label','關閉快捷鍵說明');
+ close.onclick=()=>toggleShortcuts(false);
+ const list=document.createElement('dl');
+ for(const [keys,action] of desktopShortcuts){
+   const dt=document.createElement('dt'),dd=document.createElement('dd');
+   dt.textContent=keys;dd.textContent=action;list.append(dt,dd);
+ }
+ const header=document.createElement('header');header.append(title,close);
+ shortcutHelp.append(header,list);
+ wrap.append(shortcutHelp);
+ // Extra actions in the floating adjust panel.
+ const duplicate=document.createElement('button');
+ duplicate.type='button';duplicate.id='duplicate';duplicate.className='desk-only';duplicate.textContent='複製';
+ duplicate.title='複製此素材（Ctrl／⌘＋D）';duplicate.onclick=duplicateSelected;
+ el('remove').before(duplicate);
+ el('remove').title='移除此素材（Delete）';
+ // Drop official materials or image files onto the preview.
+ const dropped=event=>event.dataTransfer&&[...event.dataTransfer.types].some(type=>type==='application/x-paper-card'||type==='Files');
+ wrap.addEventListener('dragover',event=>{
+   if(!dropped(event)||el('workspace').hidden)return;
+   event.preventDefault();event.dataTransfer.dropEffect='copy';wrap.classList.add('drop-target');
+ });
+ wrap.addEventListener('dragleave',event=>{if(!wrap.contains(event.relatedTarget))wrap.classList.remove('drop-target')});
+ wrap.addEventListener('drop',event=>{
+   wrap.classList.remove('drop-target');
+   if(!dropped(event)||el('workspace').hidden)return;
+   event.preventDefault();
+   const id=event.dataTransfer.getData('application/x-paper-card');
+   if(id){el('card-list').querySelector('[data-card-id="'+CSS.escape(id)+'"]')?.click();return}
+   const files=[...event.dataTransfer.files].filter(file=>file.type.startsWith('image/'));
+   if(files.length&&!el('own-art').disabled)addPictures({target:{files,value:''}});
+ });
+}
+const typing=target=>target instanceof Element&&(target.isContentEditable||target.matches('input:not([type=range]):not([type=button]),select,textarea'));
+document.addEventListener('keydown',e=>{
+ if(e.key===' '&&!typing(e.target)&&!(e.target instanceof HTMLButtonElement)&&hoverEvent){
+   // Space + drag pans, as in drawing apps; only while the mouse is over the preview.
+   spaceHeld=true;e.preventDefault();canvas.style.cursor='grab';return;
+ }
+ if(e.defaultPrevented||typing(e.target)||document.querySelector('dialog[open]')||el('workspace').hidden)return;
+ const key=e.key,mod=e.ctrlKey||e.metaKey,item=selected();
+ // Arrow keys still move a focused slider; everything else works anywhere on the page.
+ const onSlider=e.target instanceof HTMLInputElement;
+ let handled=true;
+ if(mod&&!e.altKey){
+   const lower=key.toLowerCase();
+   if(lower==='z')(e.shiftKey?redo:undo)();
+   else if(lower==='y')redo();
+   else if(lower==='d'&&item)duplicateSelected();
+   else handled=false;
+ }else if(e.altKey)handled=false;
+ else if((key==='Delete'||key==='Backspace')&&item&&!onSlider)el('remove').click();
+ else if(key==='Escape'){if(shortcutHelp&&!shortcutHelp.hidden)toggleShortcuts(false);else if(item)sync(-1);else handled=false}
+ else if(key.startsWith('Arrow')&&item&&!onSlider){
+   const right={ArrowRight:1,ArrowLeft:-1}[key]||0,forward={ArrowUp:1,ArrowDown:-1}[key]||0;
+   nudge(right,forward,e.shiftKey);
+ }
+ else if((key==='PageUp'||key==='PageDown')&&item)adjustSelected('y',(key==='PageUp'?1:-1)*(e.shiftKey?.02:.005));
+ else if((key==='q'||key==='Q'||key==='e'||key==='E')&&item)adjustSelected('turn',(key.toLowerCase()==='e'?1:-1)*(e.shiftKey?1:15));
+ else if((key==='['||key===']')&&activeItems.length){
+   const count=activeItems.length,index=el('pick').selectedIndex;
+   sync(((index<0?(key===']'?-1:0):index)+(key===']'?1:-1)+count)%count);
+ }
+ else if(/^[1-4]$/.test(key)&&!onSlider)showView(Number(key)-1);
+ else if(key==='0'&&!onSlider)resetView();
+ else if((key==='+'||key==='=')&&!onSlider)scale(1.15);
+ else if((key==='-'||key==='_')&&!onSlider)scale(.87);
+ else if(key==='?')toggleShortcuts();
+ else handled=false;
+ if(handled){e.preventDefault();hideHint()}
+});
+document.addEventListener('keyup',e=>{if(e.key===' ')spaceHeld=false});
+window.addEventListener('blur',()=>{spaceHeld=false});
 new ResizeObserver(schedule).observe(canvas);if(!isOfficial)updateBaseSize();sync();
