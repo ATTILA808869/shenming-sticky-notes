@@ -166,6 +166,21 @@ body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var
   .paper-studio #duplicate,.paper-studio #remove{min-height:34px;margin:8px 6px 0 0;padding:0 12px;font-size:13px;border-radius:9px}
   .paper-studio #remove{color:#99241e}
 
+  /* Key guide in the bottom-left corner of the preview. */
+  .paper-studio #key-guide{display:block;position:absolute;z-index:2;left:12px;bottom:12px;box-sizing:border-box;max-width:calc(100% - 330px);padding:10px 14px 12px;
+    border:1px solid #e6d7c0;border-radius:14px;background:#fffdf8ee;box-shadow:0 8px 22px #4a30201a;backdrop-filter:blur(8px);font-size:12px}
+  .paper-studio #key-guide header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .paper-studio #key-guide h2{margin:0;font-size:13px;color:var(--brand-green);cursor:pointer}
+  .paper-studio #key-guide header button{min-height:26px;margin:0;padding:0 9px;font-size:12px;border-radius:7px}
+  .paper-studio #key-guide-body{display:grid;grid-template-columns:repeat(3,auto);gap:4px 20px;margin-top:8px}
+  .paper-studio #key-guide h3{margin:0 0 3px;font-size:11px;color:var(--brand-muted);font-weight:700}
+  .paper-studio #key-guide p{display:flex;align-items:center;gap:6px;margin:3px 0;color:var(--brand-ink);white-space:nowrap}
+  .paper-studio #key-guide kbd{min-width:20px;padding:1px 6px;border:1px solid #d9c4a3;border-bottom-width:2px;border-radius:5px;background:#fff;
+    font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;color:var(--brand-ink)}
+  .paper-studio #key-guide.folded{display:block;padding:6px 8px 6px 12px}
+  @media(pointer:coarse){.paper-studio #key-guide{display:none}}
+  @media(max-width:1279px){.paper-studio #key-guide-body{grid-template-columns:repeat(2,auto)}}
+
   /* Shortcut sheet. */
   .paper-studio #shortcut-help{position:absolute;z-index:3;top:62px;left:12px;width:min(390px,calc(100% - 24px));max-height:calc(100% - 80px);overflow:auto;box-sizing:border-box;
     padding:12px 16px;border:1px solid #e6d7c0;border-radius:14px;background:#fffdf8f7;box-shadow:0 12px 32px #4a302029}

@@ -424,7 +424,7 @@ document.getElementById('view-cycle').onclick=()=>{
 };
 document.getElementById('view-reset').onclick=()=>{viewIndex=0;document.getElementById('view-cycle').textContent='視角';resetView()};
 if(matchMedia('(pointer:coarse)').matches){hint.hidden=false;setTimeout(hideHint,7000)}
-else if(finePointer.matches&&document.body.classList.contains('paper-studio')){
+else if(finePointer.matches&&document.body.classList.contains('paper-studio')&&!desktopTools.matches){
  hint.textContent='拖曳旋轉・右鍵拖曳平移・滾輪縮放・按 ? 看快捷鍵';
  hint.hidden=false;setTimeout(hideHint,9000);
 }
@@ -884,7 +884,7 @@ const desktopShortcuts=[
  ['拖曳空白處','旋轉視角'],['右鍵、Shift 或空白鍵＋拖曳','平移視角'],['滾輪／觸控板雙指捏合','縮放（以游標為中心）'],
  ['觸控板左右滑','水平轉動'],['點素材','選取並出現把手'],['雙擊空白處','回到預設視角'],
  ['W A S D／方向鍵','移動素材（Shift 加大）'],['Q／E','左右轉動視角（Shift 加大）'],['R／F 或 PageUp／PageDown','升高／降低素材'],
- ['Z／X','轉動素材朝向（Shift 微調）'],['點選後 Delete／Backspace','刪除素材'],['數值欄','直接輸入數字'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
+ ['Z／X','轉動素材朝向（Shift 微調）'],['點選後 Delete／Backspace','刪除素材'],['數值欄','直接輸入數字'],['Enter／Esc','輸入完離開數值欄'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
  ['Esc','取消選取'],['1–4','斜視／正面／側面／俯視'],['+ ／ −','放大／縮小'],['0','重置視角']
 ];
 let shortcutHelp;
@@ -930,6 +930,40 @@ if(document.body.classList.contains('paper-studio')){
  const header=document.createElement('header');header.append(title,close);
  shortcutHelp.append(header,list);
  wrap.append(shortcutHelp);
+ // Always-visible key guide in the corner of the preview; it can be folded away and stays folded.
+ const guide=document.createElement('section');
+ guide.id='key-guide';guide.className='desk-only';guide.setAttribute('aria-label','按鍵使用說明');
+ const guideGroups=[
+   ['滑鼠',[['拖曳空白處','轉視角'],['右鍵拖曳','平移'],['滾輪','縮放'],['點素材','選取']]],
+   ['選取素材後',[['W A S D','移動'],['R F','升降'],['Z X','轉向'],['Delete','刪除']]],
+   ['隨時可用',[['Q E','轉視角'],['Ctrl／⌘ Z','復原'],['Ctrl／⌘ D','複製'],['?','全部按鍵']]]
+ ];
+ const guideHead=document.createElement('header');
+ const guideTitle=document.createElement('h2');guideTitle.textContent='按鍵使用說明';
+ const fold=document.createElement('button');fold.type='button';fold.setAttribute('aria-controls','key-guide-body');
+ guideHead.append(guideTitle,fold);
+ const guideBody=document.createElement('div');guideBody.id='key-guide-body';
+ for(const [heading,rows] of guideGroups){
+   const group=document.createElement('div'),name=document.createElement('h3');
+   name.textContent=heading;group.append(name);
+   for(const [keys,action] of rows){
+     const row=document.createElement('p'),kbd=document.createElement('kbd'),text=document.createElement('span');
+     kbd.textContent=keys;text.textContent=action;row.append(kbd,text);group.append(row);
+   }
+   guideBody.append(group);
+ }
+ guide.append(guideHead,guideBody);
+ const setGuide=open=>{
+   guide.classList.toggle('folded',!open);guideBody.hidden=!open;
+   fold.textContent=open?'收起':'展開';fold.setAttribute('aria-expanded',String(open));
+   try{localStorage.setItem('paper-art-key-guide',open?'open':'folded')}catch{/* private mode */}
+ };
+ let guideOpen=true;
+ try{guideOpen=localStorage.getItem('paper-art-key-guide')!=='folded'}catch{/* private mode */}
+ setGuide(guideOpen);
+ fold.onclick=()=>setGuide(guideBody.hidden);
+ guideTitle.onclick=()=>setGuide(guideBody.hidden);
+ wrap.append(guide);
  // Extra actions in the floating adjust panel.
  const duplicate=document.createElement('button');
  duplicate.type='button';duplicate.id='duplicate';duplicate.className='desk-only';duplicate.textContent='複製';
