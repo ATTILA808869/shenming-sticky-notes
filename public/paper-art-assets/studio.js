@@ -273,6 +273,8 @@ canvas.onpointerdown=e=>{
  // Mouse: right or middle button, Shift-drag or Space-drag moves the whole view.
  const pan=e.pointerType==='mouse'&&(e.button===1||e.button===2||(e.button===0&&(e.shiftKey||spaceHeld)));
  if((e.button!==0&&!pan)||pointers.size>=2)return;
+ // Leave any text box or list so W A S D and Delete reach the preview next.
+ if(document.activeElement?.matches?.('input,select,textarea'))document.activeElement.blur();
  stopInertia();hideHint();
  pointers.set(e.pointerId,coords(e));
  canvas.setPointerCapture(e.pointerId);
@@ -456,7 +458,27 @@ if(document.body.classList.contains('paper-studio')){
      row.append(button);
      return button;
    });
-   stepControls.set(k,{value,buttons});
+   // Computers: type an exact number beside each slider (cm for position, degrees for angles).
+   const angle=k==='turn'||k==='roll',factor=angle?1:100;
+   const field=document.createElement('span');field.className='num-field desk-only';
+   const number=document.createElement('input');
+   number.type='number';number.inputMode='decimal';number.step=angle?'1':'0.1';
+   number.min=String(Math.round(Number(input.min)*factor*10)/10);number.max=String(Math.round(Number(input.max)*factor*10)/10);
+   number.setAttribute('aria-label',name+(angle?'（度）':'（公分）'));
+   const unit=document.createElement('span');unit.textContent=angle?'°':'cm';unit.setAttribute('aria-hidden','true');
+   field.append(number,unit);label.append(field);
+   number.addEventListener('input',()=>{
+     const typed=Number(number.value);
+     if(number.value===''||!Number.isFinite(typed)||input.disabled)return;
+     const limited=Math.max(Number(number.min),Math.min(Number(number.max),typed));
+     input.value=String(Math.round(limited/factor*1000)/1000);
+     input.dispatchEvent(new Event('input',{bubbles:true}));
+   });
+   const showValue=()=>{number.value=input.disabled?'':angle?String(Math.round(Number(input.value))):(Number(input.value)*100).toFixed(1)};
+   number.addEventListener('change',showValue);
+   number.addEventListener('blur',showValue);
+   number.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key==='Escape'){showValue();number.blur()}});
+   stepControls.set(k,{value,buttons,number,showValue});
  }
 }
 const updateRollAngle=item=>{
@@ -471,6 +493,8 @@ function updateStep(k,item){
  const [minus,plus]=controls.buttons;
  minus.disabled=disabled||value<=Number(input.min);
  plus.disabled=disabled||value>=Number(input.max);
+ controls.number.disabled=disabled;
+ if(document.activeElement!==controls.number)controls.showValue();
  if(k==='roll')return;
  const label=!item?'–':k==='turn'?value+'°':(value*100).toFixed(1)+' cm';
  controls.value.value=label;
@@ -859,8 +883,8 @@ function adjustSelected(field,amount){
 const desktopShortcuts=[
  ['拖曳空白處','旋轉視角'],['右鍵、Shift 或空白鍵＋拖曳','平移視角'],['滾輪／觸控板雙指捏合','縮放（以游標為中心）'],
  ['觸控板左右滑','水平轉動'],['點素材','選取並出現把手'],['雙擊空白處','回到預設視角'],
- ['← → ↑ ↓','移動素材（Shift 加大）'],['PageUp／PageDown','調整高度'],['Q／E','轉動朝向（Shift 微調）'],
- ['Delete','移除素材'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
+ ['W A S D／方向鍵','移動素材（Shift 加大）'],['Q／E','左右轉動視角（Shift 加大）'],['R／F 或 PageUp／PageDown','升高／降低素材'],
+ ['Z／X','轉動素材朝向（Shift 微調）'],['點選後 Delete／Backspace','刪除素材'],['數值欄','直接輸入數字'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
  ['Esc','取消選取'],['1–4','斜視／正面／側面／俯視'],['+ ／ −','放大／縮小'],['0','重置視角']
 ];
 let shortcutHelp;
@@ -929,6 +953,8 @@ if(document.body.classList.contains('paper-studio')){
    if(files.length&&!el('own-art').disabled)addPictures({target:{files,value:''}});
  });
 }
+// W A S D and the arrow keys move the selected piece relative to the view: [right, forward].
+const moveKeys={w:[0,1],s:[0,-1],a:[-1,0],d:[1,0],arrowup:[0,1],arrowdown:[0,-1],arrowleft:[-1,0],arrowright:[1,0]};
 const typing=target=>target instanceof Element&&(target.isContentEditable||target.matches('input:not([type=range]):not([type=button]),select,textarea'));
 document.addEventListener('keydown',e=>{
  if(e.key===' '&&!typing(e.target)&&!(e.target instanceof HTMLButtonElement)&&hoverEvent){
@@ -936,25 +962,26 @@ document.addEventListener('keydown',e=>{
    spaceHeld=true;e.preventDefault();canvas.style.cursor='grab';return;
  }
  if(e.defaultPrevented||typing(e.target)||document.querySelector('dialog[open]')||el('workspace').hidden)return;
- const key=e.key,mod=e.ctrlKey||e.metaKey,item=selected();
+ const key=e.key,lower=key.toLowerCase(),mod=e.ctrlKey||e.metaKey,item=selected();
  // Arrow keys still move a focused slider; everything else works anywhere on the page.
  const onSlider=e.target instanceof HTMLInputElement;
  let handled=true;
  if(mod&&!e.altKey){
-   const lower=key.toLowerCase();
    if(lower==='z')(e.shiftKey?redo:undo)();
    else if(lower==='y')redo();
    else if(lower==='d'&&item)duplicateSelected();
    else handled=false;
  }else if(e.altKey)handled=false;
- else if((key==='Delete'||key==='Backspace')&&item&&!onSlider)el('remove').click();
+ else if((key==='Delete'||key==='Backspace')&&item)el('remove').click();
  else if(key==='Escape'){if(shortcutHelp&&!shortcutHelp.hidden)toggleShortcuts(false);else if(item)sync(-1);else handled=false}
- else if(key.startsWith('Arrow')&&item&&!onSlider){
-   const right={ArrowRight:1,ArrowLeft:-1}[key]||0,forward={ArrowUp:1,ArrowDown:-1}[key]||0;
-   nudge(right,forward,e.shiftKey);
+ else if(moveKeys[lower]&&item&&!(onSlider&&key.startsWith('Arrow')))nudge(...moveKeys[lower],e.shiftKey);
+ else if(lower==='q'||lower==='e'){
+   // Q / E turn the view around the piece, like the camera keys in many games.
+   stopInertia();a+=(lower==='e'?1:-1)*(e.shiftKey?.26:.07);clearViewPreset();schedule();
  }
- else if((key==='PageUp'||key==='PageDown')&&item)adjustSelected('y',(key==='PageUp'?1:-1)*(e.shiftKey?.02:.005));
- else if((key==='q'||key==='Q'||key==='e'||key==='E')&&item)adjustSelected('turn',(key.toLowerCase()==='e'?1:-1)*(e.shiftKey?1:15));
+ else if((key==='PageUp'||key==='PageDown'||lower==='r'||lower==='f')&&item)
+   adjustSelected('y',(key==='PageUp'||lower==='r'?1:-1)*(e.shiftKey?.02:.005));
+ else if((lower==='z'||lower==='x')&&item)adjustSelected('turn',(lower==='x'?1:-1)*(e.shiftKey?1:15));
  else if((key==='['||key===']')&&activeItems.length){
    const count=activeItems.length,index=el('pick').selectedIndex;
    sync(((index<0?(key===']'?-1:0):index)+(key===']'?1:-1)+count)%count);
