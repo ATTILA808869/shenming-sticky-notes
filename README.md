@@ -79,6 +79,7 @@ npx tsc --noEmit
 
 ## 金紙紙藝 3D 試搭
 
+- 程式檔案：版面在 `paper-art-decorator-mobile.html`，樣式在 `public/paper-art-assets/studio.css`，3D 胚體資料在 `public/paper-art-assets/models.js`（約 3 MB，只放資料），互動程式在 `public/paper-art-assets/studio.js`。`app/paper-art/route.ts` 會把版面套上官網頁首頁尾後輸出。
 - 訪客入口：`/paper-art`。內建三層金紙蛋糕與一桶金兩款胚體。官方圖卡與自備圖片都能調整位置、大小和角度；訪客自備圖片只在瀏覽器內處理，不會存到官網。
 - 官網下載的試搭 PNG 會直接壓入 35% 不透明度的神明便利貼浮水印；浮水印載入失敗時不提供下載。官方圖卡仍只提供最長邊不超過 256 像素的預覽圖，試搭區停用右鍵選單與圖片拖曳，但無法禁止截圖。
 - 管理入口：登入官網後台 `/admin` 後，選擇「紙藝商品與圖卡」。不需要另外的紙藝密碼。

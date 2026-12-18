@@ -1,0 +1,721 @@
+// 紙藝 3D 試搭的互動程式。需先載入 models.js。
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const isOfficial=location.protocol!=='file:' && location.pathname.replace(/\/$/,'')==='/paper-art';
+const mobileTools=matchMedia('(max-width:639px), (pointer:coarse) and (orientation:landscape) and (max-width:999px)');
+const isMobileStudio=()=>document.body.classList.contains('paper-studio')&&mobileTools.matches;
+function showMobilePanel(panel,focus=false){
+ if(document.body.dataset.mobilePanel===panel&&!focus)return;
+ document.body.dataset.mobilePanel=panel;
+ for(const button of document.querySelectorAll('#mobile-panels [data-panel]')){
+   const active=button.dataset.panel===panel;
+   button.setAttribute('aria-pressed',String(active));
+   if(active&&focus)button.focus({preventScroll:true});
+ }
+}
+if(isOfficial){
+ document.body.classList.add('official-paper-art');
+ showMobilePanel('catalog');
+ const panels=document.getElementById('mobile-panels');
+ panels.hidden=false;
+ for(const button of panels.querySelectorAll('button')){
+   button.onclick=()=>showMobilePanel(button.dataset.panel);
+ }
+ for(const surface of [canvas,document.getElementById('card-list')]){
+   surface.addEventListener('contextmenu',event=>event.preventDefault());
+   surface.addEventListener('dragstart',event=>event.preventDefault());
+ }
+ document.getElementById('home').hidden=false;
+ document.getElementById('workspace').hidden=true;
+ document.getElementById('own-art').disabled=true;
+ document.getElementById('base').disabled=true;
+ document.getElementById('base').replaceChildren(new Option('載入中…'));
+ document.getElementById('official-cards').hidden=false;
+}
+const baseHeights=[.46,.32];
+// The source meshes are grounded at y=0. Rescale only the bases, not the decorations.
+const baseScales=models.map((model,index)=>{
+ let top=0;
+ for(const [,vertices] of model)for(const [,y] of vertices)top=Math.max(top,y);
+ const scale=baseHeights[index]/top;
+ for(const [,vertices] of model)for(const p of vertices){p[0]*=scale;p[1]*=scale;p[2]*=scale}
+ return scale;
+});
+const makeTriangles=data=>data.flatMap(([rgb,v])=>Array.from({length:v.length/3},(_,i)=>[rgb,v.slice(i*3,i*3+3)]));
+const itemHeight=item=>item.width*(item.mesh?item.mesh.height:item.image.height/item.image.width);
+let base=0,tris=makeTriangles(models[0]);
+let a=.42,b=.43,zoom=1,drag,hitLayers=[],meshCache,frame,fieldsDirty=false;
+let meshScene,meshSceneRequest;
+const pointers=new Map();
+let gesture,panX=0,panY=0,handles=[],selectionBox,inertia,lastTap;
+const HANDLE_RADIUS=15,HANDLE_HIT=26;
+const hasMesh=()=>activeItems.some(item=>item.mesh);
+const viewSize=(w,h)=>Math.min(w,h)*1.3*zoom;
+const viewTarget=()=> (base===0?.215:.215)*baseScales[base];
+function schedule(){
+ if(frame===undefined)frame=requestAnimationFrame(()=>{
+   frame=undefined;
+   if(fieldsDirty){fieldsDirty=false;updateFields()}
+   draw();
+ });
+}
+function draw(showSelection=true){
+  const w=canvas.clientWidth,h=canvas.clientHeight,s=viewSize(w,h);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ if(meshScene&&hasMesh()){
+   const result=meshScene.draw({base:models[base],items:activeItems,selection:showSelection?selected():null,
+     width:w,height:h,scale:s,yaw:a,pitch:b,target:viewTarget()});
+   if(!result)return;
+   ctx.clearRect(0,0,w,h);
+   ctx.drawImage(result.canvas,panX,panY);
+   const outline=result.outline;
+   selectionBox=undefined;
+   if(outline){
+     ctx.strokeStyle='#ffdf8b';ctx.lineWidth=1.5;
+     if(outline.rect){
+       const [x,y,width,height]=outline.rect;ctx.strokeRect(x+panX-2,y+panY-2,width+4,height+4);
+       selectionBox=boxOf([[x+panX,y+panY],[x+panX+width,y+panY+height]]);
+     }else{
+       const points=outline.points.map(([x,y])=>[x+panX,y+panY]);
+       ctx.beginPath();points.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](x,y));
+       ctx.closePath();ctx.stroke();
+       selectionBox=boxOf(points);
+     }
+   }
+   drawHandles(showSelection,w,h);
+   return;
+ }
+ const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),target=viewTarget();
+ const transform=([x,y,z])=>{const d=x*sa+z*ca;y-=target;return [x*ca-z*sa,y*cb-d*sb,y*sb+d*cb]};
+ const project=([x,y,z])=>{const k=s/(1-.62*z);return [w/2+panX+x*k,h/2+panY-y*k]};
+ const makeLayer=(rgb,q)=>{
+   const [x,y,z]=q;
+   const u=y.map((v,i)=>v-x[i]),v=z.map((v,i)=>v-x[i]);
+   const n=u.map((_,i)=>u[(i+1)%3]*v[(i+2)%3]-u[(i+2)%3]*v[(i+1)%3]);
+   const light=Math.abs((-.45*n[0]+.69*n[1]+.55*n[2])/(Math.hypot(...n)||1));
+   const color='rgb('+rgb.map(c=>Math.min(255,Math.round(c*255*(.59+.50*light)))).join(',')+')';
+   return [q.map(project),q.reduce((sum,v)=>sum+v[2],0),color];
+ };
+  const key=[base,a,b,s,w,h,panX,panY].join('/');
+ if(meshCache?.key!==key){
+   const layers=tris.map(([rgb,points])=>makeLayer(rgb,points.map(transform))).sort((x,y)=>x[1]-y[1]);
+   meshCache={key,layers};
+ }
+ const sorted=meshCache.layers.slice();
+ for(const item of activeItems){
+  const theta=item.turn*Math.PI/180,cos=Math.cos(theta),sin=Math.sin(theta);
+  const roll=item.roll*Math.PI/180,cr=Math.cos(roll),sr=Math.sin(roll);
+  const halfW=item.width/2,halfH=itemHeight(item)/2,centerY=item.y+halfH;
+  // Rotate the image around its center before applying its facing direction.
+  const pts=[[-halfW,halfH],[halfW,halfH],[-halfW,-halfH]].map(([x,y])=>{
+    const along=x*cr+y*sr,up=y*cr-x*sr;
+    return transform([item.x+along*cos,centerY+up,item.z+along*sin]);
+  });
+  sorted.push([pts.map(project),3*transform([item.x,centerY,item.z])[2],null,item]);
+ }
+ sorted.sort((x,y)=>x[1]-y[1]);
+ ctx.clearRect(0,0,w,h);
+ hitLayers=[];
+ let outline;
+ const selection=showSelection?selected():null;
+ for(const [pts,,color,item] of sorted){
+   const textured=!color;
+   hitLayers.push({pts,item,textured});
+   if(textured){
+     const image=item.image;
+     if(item===selection)outline=pts;
+     const [[x,y],[xx,xy],[yx,yy]]=pts;
+     ctx.save();ctx.transform((xx-x)/image.width,(xy-y)/image.width,(yx-x)/image.height,(yy-y)/image.height,x,y);
+     ctx.drawImage(image,0,0);ctx.restore();continue;
+   }
+   ctx.beginPath();pts.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](x,y));
+   ctx.closePath();ctx.fillStyle=color;ctx.fill();
+ }
+ if(outline){
+   ctx.lineWidth=1.5;ctx.strokeStyle='#ffdf8b';
+   const [[x,y],[u,v],[m,n]]=outline;
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.lineTo(u+m-x,v+n-y);ctx.lineTo(m,n);ctx.closePath();
+   ctx.stroke();
+ }
+ selectionBox=outline&&boxOf([outline[0],outline[1],outline[2],[outline[1][0]+outline[2][0]-outline[0][0],outline[1][1]+outline[2][1]-outline[0][1]]]);
+ drawHandles(showSelection,w,h);
+
+}
+function scale(k){zoom=Math.min(2.5,Math.max(.6,zoom*k));schedule()}
+function boxOf(points){
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ return {l:Math.min(...xs),t:Math.min(...ys),r:Math.max(...xs),b:Math.max(...ys)};
+}
+// Handles around the selected decoration: height (above), facing (right), remove (top-left).
+function drawHandles(show,w,h){
+ handles=[];
+ if(!show||!selectionBox||!selected())return;
+ const {l,t,r,b}=selectionBox,clampX=x=>Math.max(HANDLE_RADIUS+2,Math.min(w-HANDLE_RADIUS-2,x));
+ const clampY=y=>Math.max(HANDLE_RADIUS+2,Math.min(h-HANDLE_RADIUS-2,y));
+ const roomAbove=t-24>=HANDLE_RADIUS+2;
+ handles=[
+   {kind:'height',x:clampX((l+r)/2),y:clampY(roomAbove?t-24:b+24)},
+   {kind:'rotate',x:clampX(r+24),y:clampY((t+b)/2)},
+   {kind:'delete',x:clampX(l-20),y:clampY(roomAbove?t-20:b+20)}
+ ];
+ ctx.save();
+ for(const {kind,x,y} of handles){
+   ctx.beginPath();ctx.arc(x,y,HANDLE_RADIUS,0,Math.PI*2);
+   ctx.fillStyle=kind==='delete'?'#fff4f1':'#fffdf8';ctx.fill();
+   ctx.lineWidth=1.5;ctx.strokeStyle=kind==='delete'?'#b8483a':'#2f6f5e';ctx.stroke();
+   ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';
+   ctx.beginPath();
+   if(kind==='height'){
+     ctx.moveTo(x,y-8);ctx.lineTo(x,y+8);
+     ctx.moveTo(x-4,y-4);ctx.lineTo(x,y-8);ctx.lineTo(x+4,y-4);
+     ctx.moveTo(x-4,y+4);ctx.lineTo(x,y+8);ctx.lineTo(x+4,y+4);
+   }else if(kind==='rotate'){
+     ctx.arc(x,y,7,-Math.PI*.15,Math.PI*1.35);
+     const ex=x+7*Math.cos(-Math.PI*.15),ey=y+7*Math.sin(-Math.PI*.15);
+     ctx.moveTo(ex-4,ey-3);ctx.lineTo(ex,ey);ctx.lineTo(ex+1,ey-5);
+   }else{
+     ctx.moveTo(x-5,y-5);ctx.lineTo(x+5,y+5);ctx.moveTo(x+5,y-5);ctx.lineTo(x-5,y+5);
+   }
+   ctx.stroke();
+ }
+ ctx.restore();
+}
+function handleAt(x,y){
+ const inside=selectionBox&&x>selectionBox.l&&x<selectionBox.r&&y>selectionBox.t&&y<selectionBox.b;
+ for(const handle of handles){
+   if(Math.hypot(x-handle.x,y-handle.y)<=(inside?HANDLE_RADIUS:HANDLE_HIT))return handle.kind;
+ }
+}
+function resetView(){stopInertia();[a,b]=oblique();zoom=1;panX=panY=0;schedule()}
+function stopInertia(){if(inertia){cancelAnimationFrame(inertia);inertia=undefined}}
+function startInertia(vx,vy){
+ // Keep the view turning briefly after a flick, like common 3D viewers.
+ stopInertia();
+ if(Math.hypot(vx,vy)<.02)return;
+ const step=()=>{
+   a+=vx;b=Math.max(-1.53,Math.min(1.56,b+vy));
+   vx*=.9;vy*=.9;schedule();
+   inertia=Math.hypot(vx,vy)>.0008?requestAnimationFrame(step):undefined;
+ };
+ inertia=requestAnimationFrame(step);
+}
+const hint=document.getElementById('gesture-hint');
+function hideHint(){
+ if(hint.hidden||hint.classList.contains('fade'))return;
+ hint.classList.add('fade');setTimeout(()=>{hint.hidden=true},450);
+}
+function pickAt(event){
+ const rect=canvas.getBoundingClientRect();
+ if(meshScene&&hasMesh())return meshScene.pick((event.clientX-rect.left-panX*rect.width/canvas.width)/rect.width,
+   (event.clientY-rect.top-panY*rect.height/canvas.height)/rect.height);
+ const x=(event.clientX-rect.left)*canvas.width/rect.width;
+ const y=(event.clientY-rect.top)*canvas.height/rect.height;
+ for(let i=hitLayers.length-1;i>=0;i--){
+   const {pts,item,textured}=hitLayers[i], [[ox,oy],[ax,ay],[bx,by]]=pts;
+   if(x<Math.min(ox,ax,bx,textured?ax+bx-ox:ox)||x>Math.max(ox,ax,bx,textured?ax+bx-ox:ox)||
+      y<Math.min(oy,ay,by,textured?ay+by-oy:oy)||y>Math.max(oy,ay,by,textured?ay+by-oy:oy))continue;
+   const dx=ax-ox,dy=ay-oy,ex=bx-ox,ey=by-oy,det=dx*ey-dy*ex;
+   if(Math.abs(det)<.01)continue;
+   const u=((x-ox)*ey-(y-oy)*ex)/det,v=(dx*(y-oy)-dy*(x-ox))/det;
+   if(u<0||v<0||u>=1||v>=1)continue;
+   if(!textured){if(u+v<=1)return item;continue}
+   if(item.image.getContext('2d').getImageData(Math.floor(u*item.image.width),Math.floor(v*item.image.height),1,1).data[3]>16)return item;
+ }
+}
+const coords=e=>[e.clientX,e.clientY];
+// Small cards are hard to hit with a finger: accept a touch just outside the picture.
+function nearbyItem(x,y,reach=18){
+ let best,bestDistance=reach;
+ for(const {pts,item,textured} of hitLayers){
+   if(!textured)continue;
+   const [[ox,oy],[ax,ay],[bx,by]]=pts,box=boxOf([[ox,oy],[ax,ay],[bx,by],[ax+bx-ox,ay+by-oy]]);
+   const distance=Math.hypot(Math.max(box.l-x,0,x-box.r),Math.max(box.t-y,0,y-box.b));
+   if(distance<bestDistance){best=item;bestDistance=distance}
+ }
+ return best;
+}
+function localPoint([x,y]){
+ const rect=canvas.getBoundingClientRect();
+ return [(x-rect.left)*canvas.width/rect.width,(y-rect.top)*canvas.height/rect.height];
+}
+function twoFingers(){
+ const [p,q]=pointers.values();
+ return {distance:Math.hypot(p[0]-q[0],p[1]-q[1]),angle:Math.atan2(q[1]-p[1],q[0]-p[0]),mid:[(p[0]+q[0])/2,(p[1]+q[1])/2]};
+}
+const wrapAngle=value=>(((value%360)+540)%360)-180;
+canvas.onpointerdown=e=>{
+ if(e.button!==0||pointers.size>=2)return;
+ stopInertia();hideHint();
+ pointers.set(e.pointerId,coords(e));
+ canvas.setPointerCapture(e.pointerId);
+ if(pointers.size===2){
+   // Two fingers: pinch to zoom, move to pan; twist turns the selected decoration.
+   const item=selected();
+   gesture={...twoFingers(),item,origin:item?.turn??0,twist:0};
+   drag=undefined;return;
+ }
+ if(frame!==undefined)draw();
+ const touch=e.pointerType!=='mouse';
+ const [lx,ly]=localPoint(coords(e));
+ const handle=selected()&&handleAt(lx,ly);
+ const hit=handle?selected():pickAt(e)||(touch?nearbyItem(lx,ly):undefined);
+ // On touch screens a finger on an unselected decoration still turns the view;
+ // tap it first to select it, then drag to move it. A mouse can drag at once.
+ const mode=handle||(hit&&(hit===selected()||!touch)?'move':'orbit');
+ if(!touch&&!handle)sync(hit?activeItems.indexOf(hit):-1);
+ const item=mode==='orbit'?undefined:selected();
+ const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+ const center=viewTarget();
+ const depth=item?((item.y+itemHeight(item)/2-center)*sb+(item.x*sa+item.z*ca)*cb):0;
+ const rect=canvas.getBoundingClientRect(), units=(1-.62*depth)/viewSize(canvas.width,canvas.height);
+ const pivot=selectionBox?[(selectionBox.l+selectionBox.r)/2,(selectionBox.t+selectionBox.b)/2]:[lx,ly];
+ drag={id:e.pointerId,mode,item,hit,touch,point:coords(e),start:coords(e),
+   origin:item&&{x:item.x,y:item.y,z:item.z,turn:item.turn},startAngle:Math.atan2(ly-pivot[1],lx-pivot[0]),pivot,
+   ca,sa,cb,sb,units,rect,moved:false,velocity:[0,0],time:e.timeStamp};
+ canvas.style.cursor='grabbing';
+};
+canvas.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return;
+ pointers.set(e.pointerId,coords(e));
+ if(pointers.size===2&&gesture){
+   const next=twoFingers();
+   if(gesture.distance>0&&next.distance>0)scale(next.distance/gesture.distance);
+   panX=Math.max(-canvas.width*.6,Math.min(canvas.width*.6,panX+next.mid[0]-gesture.mid[0]));
+   panY=Math.max(-canvas.height*.6,Math.min(canvas.height*.6,panY+next.mid[1]-gesture.mid[1]));
+   if(gesture.item&&activeItems.includes(gesture.item)){
+     gesture.twist+=wrapAngle((next.angle-gesture.angle)*180/Math.PI);
+     // Ignore the small twist that comes with an ordinary pinch.
+     if(Math.abs(gesture.twist)>6){gesture.item.turn=Math.round(wrapAngle(gesture.origin+gesture.twist));fieldsDirty=true}
+   }
+   Object.assign(gesture,{distance:next.distance,angle:next.angle,mid:next.mid});
+   schedule();return;
+ }
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.start[0],dy=e.clientY-drag.start[1];
+ if(!drag.moved&&Math.hypot(dx,dy)<(drag.touch?6:3))return;
+ drag.moved=true;
+ const {mode,item,origin,ca,sa,cb,sb,units,rect}=drag;
+ if(item&&mode==='move'){
+   // Slide along the floor of the current layer so height never changes by accident.
+   const u=dx*canvas.width/rect.width*units,v=-dy*canvas.height/rect.height*units;
+   const forward=v/Math.max(.5,Math.abs(sb));
+   item.x=bounded('x',origin.x+u*ca-forward*sa);
+   item.z=bounded('z',origin.z-u*sa-forward*ca);
+   fieldsDirty=true;
+ }else if(item&&mode==='height'){
+   const v=-dy*canvas.height/rect.height*units;
+   item.y=bounded('y',origin.y+v/Math.max(.35,cb));
+   fieldsDirty=true;
+ }else if(item&&mode==='rotate'){
+   const [lx,ly]=localPoint(coords(e));
+   const angle=Math.atan2(ly-drag.pivot[1],lx-drag.pivot[0]);
+   item.turn=Math.round(wrapAngle(origin.turn+(angle-drag.startAngle)*180/Math.PI));
+   fieldsDirty=true;
+ }else if(mode==='orbit'){
+   const sensitivity=drag.touch?.008:.009;
+   const mx=e.clientX-drag.point[0],my=e.clientY-drag.point[1],dt=Math.max(1,e.timeStamp-drag.time);
+   a+=mx*sensitivity;b=Math.max(-1.53,Math.min(1.56,b+my*sensitivity));
+   drag.velocity=[mx*sensitivity*16/dt,my*sensitivity*16/dt];
+   drag.point=coords(e);drag.time=e.timeStamp;
+ }
+ schedule();
+};
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+ if(!pointers.delete(e.pointerId))return;
+ if(pointers.size<2)gesture=undefined;
+ const ended=drag&&drag.id===e.pointerId?drag:undefined;
+ drag=undefined;
+ canvas.style.cursor='grab';
+ if(!ended||e.type!=='pointerup')return;
+ if(ended.moved){
+   if(ended.mode==='orbit'&&ended.touch&&e.timeStamp-ended.time<120)startInertia(...ended.velocity);
+   return;
+ }
+ if(ended.mode==='delete'){el('remove').click();return}
+ if(ended.mode!=='orbit'&&ended.mode!=='move')return;
+ if(ended.hit){if(ended.touch)sync(activeItems.indexOf(ended.hit));lastTap=undefined;return}
+ const now=e.timeStamp,[x,y]=coords(e);
+ if(lastTap&&now-lastTap.time<320&&Math.hypot(x-lastTap.x,y-lastTap.y)<30){lastTap=undefined;resetView();return}
+ lastTap={time:now,x,y};
+ if(ended.touch)sync(-1);
+};
+canvas.addEventListener('wheel',e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001))},{passive:false});
+const oblique=()=>hasMesh()?[.53,.34]:[.42,.43];
+const viewPresets=()=>[oblique(),[0,.12],[Math.PI/2,.15],[0,1.56]],viewNames=['斜視','正面','側面','俯視'];
+let viewIndex=0;
+function showView(i){stopInertia();viewIndex=i;[a,b]=viewPresets()[i];zoom=1;panX=panY=0;draw()}
+document.querySelectorAll('#views button').forEach((button,i)=>button.onclick=()=>{if(i>3){scale(i===4?1.15:.87);return}showView(i)});
+document.getElementById('view-cycle').onclick=()=>{
+ const next=(viewIndex+1)%viewNames.length;showView(next);
+ document.getElementById('view-cycle').textContent=viewNames[next];
+};
+document.getElementById('view-reset').onclick=()=>{viewIndex=0;document.getElementById('view-cycle').textContent='視角';resetView()};
+if(matchMedia('(pointer:coarse)').matches){hint.hidden=false;setTimeout(hideHint,7000)}
+
+const el=id=>document.getElementById(id), placements=new Map([['0',[]],['1',[]]]), fields=['x','y','z','turn','roll'];
+const bounded=(field,value)=>Math.max(Number(el(field).min),Math.min(Number(el(field).max),value));
+let activeItems=placements.get('0');
+const products=new Map([['0',0],['1',1]]);
+const selected=()=>activeItems[el('pick').selectedIndex];
+const stepControls=new Map();
+if(document.body.classList.contains('paper-studio')){
+ for(const k of fields){
+   const input=el(k),label=input.closest('label'),name=label.firstChild.textContent.trim();
+   const row=document.createElement('div');
+   row.className='adjust-row';
+   const value=k==='roll'?el('roll-angle'):document.createElement('output');
+   value.htmlFor=k;
+   value.setAttribute('aria-hidden','true');
+   if(k!=='roll')value.className='phone-step';
+   label.append(value);
+   label.before(row);row.append(label);
+   const buttons=[-1,1].map(direction=>{
+     const button=document.createElement('button');
+     button.type='button';button.className='phone-step';button.textContent=direction<0?'\u2212':'+';
+     button.setAttribute('aria-label',direction<0?'減少'+name:'增加'+name);
+     button.onclick=()=>{
+       const amount=k==='turn'||k==='roll'?1:.002;
+       input.value=bounded(k,Math.round((Number(input.value)+direction*amount)*1000)/1000);
+       input.dispatchEvent(new Event('input',{bubbles:true}));
+     };
+     row.append(button);
+     return button;
+   });
+   stepControls.set(k,{value,buttons});
+ }
+}
+const updateRollAngle=item=>{
+ const label=item?.image?item.roll+'°':'–';
+ el('roll-angle').value=label;
+ el('roll').setAttribute('aria-valuetext',label);
+};
+function updateStep(k,item){
+ const controls=stepControls.get(k);
+ if(!controls)return;
+ const input=el(k),value=Number(input.value),disabled=input.disabled;
+ const [minus,plus]=controls.buttons;
+ minus.disabled=disabled||value<=Number(input.min);
+ plus.disabled=disabled||value>=Number(input.max);
+ if(k==='roll')return;
+ const label=!item?'–':k==='turn'?value+'°':(value*100).toFixed(1)+' cm';
+ controls.value.value=label;
+ input.setAttribute('aria-valuetext',label);
+}
+function updateFields(){
+ const item=selected();
+ fields.forEach(k=>{
+   el(k).disabled=!item||(k==='roll'&&!item.image);
+   if(item)el(k).value=item[k]??0;
+   updateStep(k,item);
+ });
+ el('remove').disabled=!item;
+ updateRollAngle(item);
+}
+function sync(index=0){
+ const list=activeItems,pick=el('pick');
+ pick.replaceChildren(...list.map((item,i)=>new Option(item.name,i)));
+ pick.selectedIndex=list.length?Math.max(-1,Math.min(index,list.length-1)):-1;
+ el('edit').disabled=!list.length;
+ el('empty-edit').hidden=Boolean(list.length);
+ updateFields();
+ schedule();
+}
+function updateBaseSize(){
+ el('base-height').textContent='高 '+Math.round(baseHeights[base]*100)+' cm';
+ el('y').max=base===0?'.66':'.52';
+}
+el('base').onchange=()=>{
+ const key=el('base').value;
+ if(!products.has(key))return;
+ base=products.get(key);tris=makeTriangles(models[base]);
+ updateBaseSize();
+ if(!placements.has(key))placements.set(key,[]);
+ activeItems=placements.get(key);
+ drag=undefined;hitLayers=[];sync();
+};
+el('pick').onchange=()=>sync(el('pick').selectedIndex);
+fields.forEach(k=>el(k).oninput=()=>{
+ const item=selected();
+ if(!item||el(k).disabled){updateFields();return}
+ item[k]=Number(el(k).value);
+ updateStep(k,item);
+ if(k==='roll')updateRollAngle(item);
+ schedule();
+});
+el('remove').onclick=()=>{if(selected()){const i=el('pick').selectedIndex;activeItems.splice(i,1);sync(i)}};
+async function addPictures(event){
+ const files=[...event.target.files], target=base, items=activeItems;
+ event.target.value='';
+ let added=0;
+ for(const file of files){
+    if(file.size>16*1024*1024)continue;
+   const url=URL.createObjectURL(file);
+   try{
+     await placePicture(url,file.name,target,items);added++;
+   }catch(error){console.warn('Image decode failed',error)}finally{URL.revokeObjectURL(url)}
+ }
+ el('status').textContent=added+' 張已加入'+(files.length>added?'。未能加入的圖片請改用 16 MB 內的 PNG、JPG 或 WebP。':'。');
+ if(items===activeItems){
+   if(added&&added===files.length)activateAdded('upload');
+   else if(added)sync(activeItems.length-1);
+ }
+}
+function activateAdded(from){
+ sync(activeItems.length-1);
+}
+async function placePicture(url,name,model,items,widthCm){
+ const photo=new Image();photo.src=url;await photo.decode();
+ const picture=document.createElement('canvas'),factor=Math.min(1,1200/Math.max(photo.width,photo.height));
+ picture.width=Math.max(1,Math.round(photo.width*factor));
+ picture.height=Math.max(1,Math.round(photo.height*factor));
+ picture.getContext('2d').drawImage(photo,0,0,picture.width,picture.height);
+ const width=typeof widthCm==='number'&&Number.isFinite(widthCm)
+   ?widthCm/100:Math.min(.09,.14*picture.width/picture.height);
+ const scale=baseScales[model],x=[0,-.042,.042,-.084,.084][items.length%5]*scale;
+ items.push({name,image:picture,x,y:model===0?baseHeights[model]:.188*scale,z:model===0?0:.126*scale,width,turn:0,roll:0});
+}
+
+const accessoryMeshes=new Map();
+async function placeAccessory(entry,model,items){
+ meshSceneRequest??=import('/paper-art-assets/scene.mjs').then(({createPaperArtScene})=>{
+   meshScene=createPaperArtScene();return meshScene;
+ }).catch(error=>{meshSceneRequest=undefined;throw error});
+ const scene=await meshSceneRequest;
+ if(!accessoryMeshes.has(entry.model)){
+   accessoryMeshes.set(entry.model,scene.load(entry.model).catch(error=>{accessoryMeshes.delete(entry.model);throw error}));
+ }
+ const mesh=await accessoryMeshes.get(entry.model),count=items.filter(item=>item.mesh).length;
+ const scale=baseScales[model],offset=[0,-.048,.048,-.09,.09][count%5];
+ items.push({name:entry.name,mesh,x:bounded('x',model===0?offset:.109*scale+offset),
+   y:model===0?baseHeights[model]:.022*scale,z:(model===0?.005:.075)*scale,
+   width:entry.initialWidth,turn:0});
+ if(items===activeItems&&a===.42&&b===.43)[a,b]=oblique();
+}
+
+function showOfficialCards(cards,canPlace,options){
+ const cardStatus=el('card-status'),list=el('card-list'),filters=el('card-filters');
+ const search=el('card-search'),results=el('card-results'),pager=el('card-pagination');
+ const pagePick=el('card-page'),categoryPick=el('card-category'),prev=el('card-prev'),next=el('card-next');
+ const normalize=value=>value.normalize('NFKC').toLowerCase().trim();
+ let indexed=[];
+ const pageSize=20;
+ let category='',page=1;
+ function render(){
+   const terms=normalize(search.value).split(/\s+/).filter(Boolean);
+   const matching=indexed.filter(card=>(!category||card.category===category)&&terms.every(term=>card.searchName.includes(term)));
+   const pages=Math.max(1,Math.ceil(matching.length/pageSize));
+   page=Math.max(1,Math.min(page,pages));
+   const offset=(page-1)*pageSize;
+   const shown=matching.slice(offset,offset+pageSize);
+   list.replaceChildren(...shown.map(card=>{
+     const button=document.createElement('button');
+     const image=new Image();
+     image.src=card.image;image.alt='';image.loading='lazy';image.draggable=false;
+     button.type='button';
+     button.append(image,document.createTextNode(card.name));
+     button.disabled=!canPlace;
+     button.onclick=async()=>{
+       const items=activeItems,model=base;
+       button.disabled=true;
+       try{
+       if(card.kind==='accessory')await placeAccessory(card,model,items);
+       else await placePicture(card.image,card.name,model,items,card.widthCm);
+         if(items===activeItems)activateAdded('catalog');
+         if(button.isConnected)cardStatus.textContent='已加入「'+card.name+'」。';
+       }catch{
+         if(button.isConnected)cardStatus.textContent='無法讀取「'+card.name+'」，請再試一次。';
+       }finally{
+         button.disabled=false;
+       }
+     };
+     return button;
+   }));
+   list.scrollTop=0;
+   results.hidden=false;
+   results.textContent=shown.length?`第 ${page} / ${pages} 頁 · ${offset+1}–${offset+shown.length} 張，共 ${matching.length} 張`:'共 0 張';
+   pager.hidden=pages<2;
+   if(pagePick.options.length!==pages){
+     pagePick.replaceChildren(...Array.from({length:pages},(_,i)=>new Option(`第 ${i+1} 頁`,String(i+1))));
+   }
+   pagePick.value=String(page);
+   prev.disabled=page===1;next.disabled=page===pages;
+   cardStatus.textContent=shown.length?'':terms.length?'找不到符合名稱的素材。':category?'這個分類尚無素材。':'目前尚無可試搭的素材。';
+   categoryPick.value=category;
+   for(const button of filters.children)button.setAttribute('aria-pressed',String(button.dataset.category===category));
+ }
+ function selectCategory(id){if(category!==id){category=id;page=1;render()}}
+ categoryPick.onchange=()=>selectCategory(categoryPick.value);
+ categoryPick.disabled=false;
+ function update(newCards,newOptions){
+ const categories=[['','全部'],...newOptions.map(({id,name})=>[id,name])];
+ indexed=newCards.map(card=>({...card,searchName:normalize(card.name)}));
+ if(!categories.some(([id])=>id===category)){category='';page=1}
+ categoryPick.replaceChildren(...categories.map(([id,name])=>new Option(id?name:'全部分類',id)));
+ filters.replaceChildren(...categories.map(([id,name])=>{
+   const button=document.createElement('button');
+   button.type='button';button.dataset.category=id;button.textContent=name;
+   button.onclick=()=>selectCategory(id);
+   return button;
+ }));
+ render();
+ }
+ search.disabled=false;
+ let searchValue=search.value;
+ function applySearch(){
+   if(searchValue===search.value)return;
+   searchValue=search.value;page=1;render();
+ }
+ search.oninput=event=>{if(!event.isComposing)applySearch()};
+ search.addEventListener('compositionend',applySearch);
+ prev.onclick=()=>{page--;render()};
+ next.onclick=()=>{page++;render()};
+ pagePick.onchange=()=>{page=Number(pagePick.value);render()};
+ update(cards,options);
+ return update;
+}
+
+async function loadOfficialCatalog(){
+ const status=el('catalog-status');
+ const cardStatus=el('card-status');
+ try{
+   const catalogUrl='/api/paper-art?catalog=1';
+   const response=await fetch(catalogUrl,{cache:'no-store'});
+   if(!response.ok)throw new Error('Catalog unavailable');
+   const {entries,categories}=await response.json();
+   const publishedProducts=entries.filter(entry=>entry.kind==='product');
+   const cards=entries.filter(entry=>entry.kind==='card'||entry.kind==='accessory');
+   products.clear();
+   placements.clear();
+   publishedProducts.forEach(product=>products.set(product.id,product.model));
+   el('base').replaceChildren(...publishedProducts.map(product=>new Option(product.name,product.id)));
+   if(publishedProducts.length){
+     el('base').disabled=false;
+     el('own-art').disabled=false;
+     el('workspace').hidden=false;
+     el('base').onchange();
+   }else{
+     el('base').append(new Option('尚無紙藝商品'));
+     status.hidden=false;
+     status.textContent='紙藝商品上架後，就能選擇胚體開始試搭。';
+     document.body.classList.add('studio-unavailable');
+   }
+   const update=showOfficialCards(cards,publishedProducts.length>0,categories);
+   let signature=JSON.stringify([cards,categories]),refreshing=false;
+   async function refreshMaterials(){
+     if(document.hidden||refreshing)return;
+     refreshing=true;
+     try{
+       const response=await fetch(catalogUrl,{cache:'no-store'});
+       if(!response.ok)return;
+       const next=await response.json();
+       const materials=next.entries.filter(entry=>entry.kind==='card'||entry.kind==='accessory');
+       const nextSignature=JSON.stringify([materials,next.categories]);
+       if(signature!==nextSignature){update(materials,next.categories);signature=nextSignature}
+     }catch{/* Keep the current tools and placements when offline. */}
+     finally{refreshing=false}
+   }
+   window.addEventListener('focus',refreshMaterials);
+   document.addEventListener('visibilitychange',refreshMaterials);
+   window.setInterval(refreshMaterials,60000);
+ }catch{
+   el('base').replaceChildren(new Option('暫時無法載入'));
+   cardStatus.textContent='暫時無法載入商品與圖卡，請重新整理後再試。';
+   document.body.classList.add('studio-unavailable');
+ }
+}
+if(isOfficial)loadOfficialCatalog();
+el('upload').onchange=addPictures;
+const save=el('save'),exportStatus=document.createElement('p');
+const exportActions=document.createElement('div');
+exportActions.id='export-actions';
+save.before(exportActions);
+exportActions.append(save);
+exportStatus.id='export-status';
+exportStatus.setAttribute('role','status');
+exportActions.after(exportStatus);
+if(document.body.classList.contains('paper-studio')){
+ const exportPanel=document.createElement('section');
+ exportPanel.id='export-panel';
+ exportPanel.setAttribute('aria-label','匯出示意圖');
+ exportPanel.append(exportActions,exportStatus);
+ el('stage').append(exportPanel);
+}
+save.disabled=true;
+if(isOfficial){
+ const watermark=new Image();
+ const fileName='paper-art-preview.png';
+ const photoDevice=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+   ||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+   ||(navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches);
+ const previewButton=document.createElement('button');
+ previewButton.type='button';previewButton.textContent='預覽圖片';previewButton.hidden=!photoDevice;previewButton.disabled=true;
+ exportActions.append(previewButton);
+ if(photoDevice)save.textContent='儲存到相簿';
+ const preview=document.createElement('dialog');
+ preview.id='export-preview';
+ preview.setAttribute('aria-labelledby','export-preview-title');
+ preview.innerHTML=`<header><h2 id="export-preview-title">搭配示意圖</h2><button type="button" aria-label="關閉預覽" title="關閉預覽">&#215;</button></header>
+   <img alt="附浮水印的搭配示意圖"><p>長按圖片，從裝置選單選擇儲存圖片。</p><a download="${fileName}">下載 PNG</a>`;
+ document.body.append(preview);
+ const previewImage=preview.querySelector('img'),previewDownload=preview.querySelector('a');
+ function clearPreview(){previewImage.removeAttribute('src');previewDownload.removeAttribute('href')}
+ preview.addEventListener('close',clearPreview);
+ preview.querySelector('button').onclick=()=>{
+   if(typeof preview.close==='function')preview.close();
+   else{preview.removeAttribute('open');clearPreview()}
+ };
+ function showPreview(url){
+   previewImage.src=url;previewDownload.href=url;
+   if(typeof preview.showModal==='function')preview.showModal();
+   else preview.setAttribute('open','');
+ }
+ function renderExport(){
+   try{
+     draw(false);
+     const output=document.createElement('canvas');
+     const w=output.width=canvas.width,h=output.height=canvas.height;
+     if(!w||!h)throw new Error('Preview is empty');
+     const ctx=output.getContext('2d');
+     ctx.fillStyle='#33272a';ctx.fillRect(0,0,w,h);ctx.drawImage(canvas,0,0);
+     const scale=Math.min(w*.63/watermark.naturalWidth,h*.46/watermark.naturalHeight);
+     const markWidth=watermark.naturalWidth*scale,markHeight=watermark.naturalHeight*scale;
+     ctx.globalAlpha=.35;
+     ctx.drawImage(watermark,(w-markWidth)/2,(h-markHeight)/2,markWidth,markHeight);
+     return output.toDataURL('image/png');
+   }finally{draw()}
+ }
+ function downloadPng(url){
+   const link=document.createElement('a');
+   link.download=fileName;link.href=url;document.body.append(link);link.click();link.remove();
+ }
+ const showExportError=()=>{exportStatus.textContent='無法產生示意圖，請重新整理後再試。'};
+ watermark.src='/images/paper-art-watermark.png';
+ watermark.decode().then(()=>{
+   save.disabled=false;
+   previewButton.disabled=false;
+   previewButton.onclick=()=>{
+     exportStatus.textContent='';
+     try{showPreview(renderExport())}catch{showExportError()}
+   };
+   save.onclick=async()=>{
+     exportStatus.textContent='';
+     save.disabled=true;
+     try{
+       const url=renderExport();
+       if(!photoDevice){downloadPng(url);return}
+       if(navigator.share&&navigator.canShare){
+         try{
+           // Build the file synchronously so native sharing still has tap activation.
+           const png=Uint8Array.from(atob(url.split(',')[1]),char=>char.charCodeAt(0));
+           const files=[new File([png],fileName,{type:'image/png'})];
+           if(navigator.canShare({files})){await navigator.share({files});return}
+         }catch(error){if(error?.name==='AbortError')return}
+       }
+       showPreview(url);
+     }catch{showExportError()}
+     finally{save.disabled=false}
+   };
+ }).catch(()=>{exportStatus.textContent='浮水印載入失敗，請重新整理後再試。'});
+}else{
+ exportStatus.textContent='請從官網試搭頁下載附浮水印的示意圖。';
+}
+new ResizeObserver(schedule).observe(canvas);if(!isOfficial)updateBaseSize();sync();
