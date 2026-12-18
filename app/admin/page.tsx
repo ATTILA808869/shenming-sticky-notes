@@ -10,6 +10,8 @@ import { requireSiteAdmin } from "@/lib/site-admin";
 import { getShopLink, shopLinkKey } from "@/lib/shop-link";
 import { AdminHeader } from "./AdminHeader";
 import { HomeCarouselAdmin } from "./HomeCarouselAdmin";
+import { LegacyImagesAdmin } from "./LegacyImagesAdmin";
+import { legacyImageSummary } from "@/lib/legacy-images";
 import { ConfirmDeleteButton } from "./ConfirmDeleteButton";
 import { SaveButton } from "./SaveButton";
 import { SaveNotice } from "./SaveNotice";
@@ -79,16 +81,17 @@ const shopMessages: Record<string, string> = {
   error: "連結未儲存，請稍後再試。"
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string; category?: string; post?: string; shop?: string; content?: string; item?: string; slug?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ carousel?: string; category?: string; post?: string; shop?: string; content?: string; item?: string; slug?: string; legacy?: string; moved?: string; failed?: string; remaining?: string; restored?: string; total?: string }> }) {
   await requireSiteAdmin();
-  const [{ carousel, category: categoryStatus, post: postStatus, shop: shopStatus, content: contentStatus, item, slug: savedSlug }, contents, categories, posts, slides, shopUrl] = await Promise.all([
+  const [{ carousel, category: categoryStatus, post: postStatus, shop: shopStatus, content: contentStatus, item, slug: savedSlug, ...legacyStatus }, contents, categories, posts, slides, shopUrl, legacySummary] = await Promise.all([
     searchParams,
     prisma.siteContent.findMany({ where: { key: { not: shopLinkKey }, NOT: [paperArtPrefix, homeCarouselPrefix, "site-admin:"].map(prefix => ({ key: { startsWith: prefix } })) },
       orderBy: { key: "asc" } }).catch(() => Object.values(demoContents)),
     prisma.category.findMany({ orderBy: { createdAt: "asc" } }).catch(() => demoCategories),
     prisma.post.findMany({ orderBy: { updatedAt: "desc" } }).catch(() => demoPosts),
     getCarouselEntries(true).catch(() => null),
-    getShopLink()
+    getShopLink(),
+    legacyImageSummary().catch(() => null)
   ]);
 
   return (
@@ -96,7 +99,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="mb-6"><AdminHeader section="site" /></div>
       <nav aria-label="後台區塊" className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 py-1 text-sm font-semibold">
         {[["#site-content-admin", "網站內容"], ["#home-carousel", `首頁輪播${slides ? `（${slides.length}）` : ""}`],
-          ["#categories-admin", `商品類別（${categories.length}）`], ["#posts-admin", `文章（${posts.length}）`]].map(([href, label]) =>
+          ["#categories-admin", `商品類別（${categories.length}）`], ["#posts-admin", `文章（${posts.length}）`],
+          ...(legacySummary?.fields || legacyStatus.legacy ? [["#legacy-images", `舊圖片搬移（${legacySummary?.fields ?? "?"}）`]] : [])].map(([href, label]) =>
           <a key={href} href={href} className="shrink-0 rounded-full border border-orange-200 bg-white px-3 py-1.5 hover:border-temple-red">{label}</a>)}
       </nav>
 
@@ -212,6 +216,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
         </section>
+        {(legacySummary?.fields || legacyStatus.legacy) ? <LegacyImagesAdmin summary={legacySummary} status={legacyStatus} /> : null}
       </div>
     </main>
   );

@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
     "/api/paper-art/cards/\\[id\\]": ["./public/images/**/*", "./public/uploads/**/*"],
     "/og/\\[kind\\]/\\[slug\\]": ["./public/images/**/*", "./public/uploads/**/*"]
   },
+  experimental: {
+    // The admin's old-image restore sends one saved field per request; an old field can be a few MB.
+    serverActions: { bodySizeLimit: "20mb" }
+  },
   async redirects() {
     // Search Console may still hold the old hand-written sitemap; send it to the generated one.
     return [
