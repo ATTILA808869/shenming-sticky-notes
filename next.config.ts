@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
       ...["/cart", "/checkout", "/checkout/:path*"].map(source => ({ source, destination: "/", permanent: false }))
     ];
   },
+  async rewrites() {
+    // 溱鋐自動印刷展示版：整套系統在瀏覽器裡執行的單一靜態檔，不需要另外的伺服器。
+    return [{ source: "/print-demo", destination: "/print-demo/index.html" }];
+  },
+  async headers() {
+    // 展示版用的是虛構資料，不讓搜尋引擎收錄。
+    return [{ source: "/print-demo/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },

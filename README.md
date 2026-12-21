@@ -70,6 +70,14 @@ npm run lint
 npx tsc --noEmit
 ```
 
+## 溱鋐自動印刷展示版
+
+`/print-demo` 是溱鋐自動印刷（來稿直印）的線上展示版，檔案在 `public/print-demo/index.html`，整套系統在訪客的瀏覽器裡執行，不需要另外的伺服器或資料庫。
+
+- 資料全是虛構的，存在訪客自己的瀏覽器；不收款、不送印。頁面加了 `X-Robots-Tag: noindex`，搜尋引擎不收錄。
+- 「聯絡官方 LINE」連到 https://lin.ee/V0ooiaY（@509nbhbb）。
+- 這個檔案由溱鋐專案的 `npm run build:offline` 產生，要更新就重新建置後覆蓋。
+
 ## 部署與資料庫變更
 
 - 推到 `main` 會由 Vercel 自動部署正式站；其他分支會產生預覽網址。
