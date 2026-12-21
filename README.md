@@ -70,18 +70,19 @@ npm run lint
 npx tsc --noEmit
 ```
 
-## 溱鋐自動印刷展示版
+## 名片線上下單
 
-`/print-demo` 是溱鋐自動印刷（來稿直印）的線上展示版，檔案在 `public/print-demo/index.html`，整套系統在訪客的瀏覽器裡執行，不需要另外的伺服器或資料庫。
+客人在 `/print` 上傳自己的名片圖檔（正面，雙面再加背面），選材質、單雙面、數量和取件方式後送出訂單。價格、運費、匯款帳號都在 `lib/print-shop.ts`，要改只改這個檔案。
 
-- 資料全是虛構的，存在訪客自己的瀏覽器；不收款、不送印。頁面加了 `X-Robots-Tag: noindex`，搜尋引擎不收錄。
-- 「聯絡官方 LINE」連到 https://lin.ee/V0ooiaY（@509nbhbb）。
-- 這個檔案由溱鋐專案的 `npm run build:offline` 產生，要更新就重新建置後覆蓋。
+- **上傳**：只收 PNG、JPG，每張 4 MB 內；長寬比要像名片（92×56 或 90×54 mm，直橫皆可），短邊低於 600 像素會提醒可能模糊。原檔一個位元都不改，存在資料庫的 `PrintFile` 表。沒有成為訂單的上傳一天後自動清掉。
+- **付款**：送出後到 `/print/order/<代碼>`，按「確認付款」顯示國泰世華匯款資訊與金額。客人填匯款帳戶後五碼、按「產生付款通知」，會存進訂單並產生含訂單編號、金額、後五碼的文字，可複製後按「加入官方 LINE 通知我們」（https://lin.ee/V0ooiaY）。這頁不收錄到搜尋引擎。
+- **後台**：`/admin/print-orders`（「名片訂單」分頁）。依狀態篩選，點開訂單可預覽並下載正反面原檔，看後五碼，並把狀態改成「已確認收款」「已送印」「已出貨／可取件」或「已取消」。印完可刪除訂單連同圖檔，節省資料庫空間。
+- 舊的 `/print-demo` 會轉到 `/print`。
 
 ## 部署與資料庫變更
 
 - 推到 `main` 會由 Vercel 自動部署正式站；其他分支會產生預覽網址。
-- 正式部署時會執行 `prisma/apply-site-001.cjs`，依序套用 `prisma/sql/` 裡的 SQL（只用 `CREATE ... IF NOT EXISTS` 這類可重複執行的新增）。新增資料表時把 SQL 檔加進該清單。
+- 正式部署時會執行 `prisma/apply-site-001.cjs`，依序套用 `prisma/sql/` 裡的 SQL（只用 `CREATE ... IF NOT EXISTS` 這類可重複執行的新增）。新增資料表時把 SQL 檔加進該清單（目前到 `print-order-004.sql`）。
 - `prisma/schema.prisma` 仍保留已退役功能的資料表（`Order`、`OrderItem`、`Nezha*`），這樣 `prisma db push` 不會刪掉它們的資料。要真正刪除這些表，需另外決定並備份。
 
 需要的環境變數：`DATABASE_URL`、`SITE_ADMIN_ORIGIN`、`SITE_ADMIN_GITHUB_CLIENT_ID`、`SITE_ADMIN_GITHUB_CLIENT_SECRET`、`SITE_ADMIN_GITHUB_USER_ID`。全部只設定在伺服器端，不要放進程式碼。

@@ -33,6 +33,7 @@ export const brandNavigation = [
   { href: "/", label: "首頁", short: "首頁", icon: "home" },
   { href: "/categories", label: "文創商品", short: "商品", icon: "shop" },
   { href: "/paper-art", label: "紙藝試搭", short: "紙藝試搭", icon: "paper" },
+  { href: "/print", label: "名片印刷", short: "名片", icon: "print" },
   { href: "/blog", label: "神明布告欄", short: "布告欄", icon: "news" },
   { href: "/about", label: "關於品牌", short: "品牌", icon: "about" },
   { href: "/contact", label: "聯絡合作", short: "聯絡", icon: "contact" },
