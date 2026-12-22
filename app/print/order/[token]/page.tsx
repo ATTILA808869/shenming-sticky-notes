@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageIntro } from "@/components/BrandContent";
 import { PrintPayment } from "@/components/PrintPayment";
@@ -15,7 +16,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ tok
   if (!order) notFound();
   const shipping = shippingLabels[order.shippingMethod as ShippingMethod] ?? order.shippingMethod;
   return <main className="container brand-page">
-    <PageIntro title="訂單已建立" subtitle="請依下方資訊轉帳，轉帳後填寫帳戶後五碼按「通知店家」就完成了。這個網址請留著，之後可以回來查看。" parent={{ label: "名片印刷", href: "/print" }} />
+    <PageIntro title="訂單已建立" subtitle="請依下方資訊轉帳，轉帳後填寫帳戶後五碼按「通知店家」就完成了。之後也可以在「查詢訂單」輸入電話查看進度。" parent={{ label: "名片印刷", href: "/print" }} />
     <section className="print-step">
       <h2>訂單內容</h2>
       <dl className="print-dl">
@@ -30,5 +31,6 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ tok
     {order.status === "CANCELLED"
       ? <p className="print-error">這筆訂單已取消。有問題請聯絡官方 LINE。</p>
       : <PrintPayment token={token} orderNo={order.orderNo} total={order.total} savedLast5={order.last5 ?? ""} />}
+    <p className="print-track-link"><Link href="/print/track">查詢訂單進度 →</Link></p>
   </main>;
 }

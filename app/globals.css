@@ -169,3 +169,16 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-bleed { display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px; }
 .print-bleed label { display:inline-flex;align-items:center;gap:5px;cursor:pointer; }
 .print-done { display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:10px;background:#e8f6ef;color:#14553c;font-weight:700;line-height:1.6; }
+.print-lookup { max-width:880px;margin-bottom:18px; }
+.print-lookup-row { display:flex;gap:10px;margin-top:8px;flex-wrap:wrap; }
+.print-lookup-row .input { flex:1;min-width:200px;font-size:18px;letter-spacing:.04em; }
+.print-lookup-list { display:grid;gap:14px;max-width:880px; }
+.print-lookup-head { display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:17px; }
+.print-badge { padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800;background:#fdecc8;color:#7a4b00;white-space:nowrap; }
+.print-badge-REPORTED { background:#e3edff;color:#1d4ea8; }
+.print-badge-PAID, .print-badge-PRINTING { background:#e8f6ef;color:#14553c; }
+.print-badge-SHIPPED { background:#14553c;color:white; }
+.print-badge-CANCELLED { background:#eee;color:#666; }
+.print-lookup-hint { margin:10px 0 0;color:var(--brand-muted);font-size:14px; }
+.print-lookup-list .print-mini { display:inline-block;margin-top:10px; }
+.print-track-link { max-width:880px;margin:0 0 14px;font-size:15px; } .print-track-link a { color:var(--brand-red-dark);font-weight:800;text-decoration:underline; }
