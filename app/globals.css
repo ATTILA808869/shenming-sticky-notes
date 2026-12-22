@@ -213,3 +213,14 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-fit-edge { background:#fdecea;color:#b42318; }
 .print-bleed-note { font-size:12px;color:var(--brand-muted);margin-top:2px; }
 .print-guide-cut { position:absolute;display:grid;place-items:center;color:white;font-size:12px;font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;overflow:hidden; }
+.taizi-tip { position:relative;display:flex;align-items:flex-start;gap:10px;margin:0 0 12px;max-width:640px; }
+.taizi-tip img { flex:none;width:56px;height:56px;border-radius:50%;border:2px solid #f3c96b;background:#fff8ec;object-fit:cover; }
+.taizi-bubble { position:relative;flex:1;background:#fff8ec;border:1px solid #f3dcc0;border-radius:14px;padding:8px 30px 8px 12px;font-size:14px;line-height:1.6;color:#3a2a1a; }
+.taizi-bubble::before { content:"";position:absolute;left:-7px;top:18px;width:12px;height:12px;background:#fff8ec;border-left:1px solid #f3dcc0;border-bottom:1px solid #f3dcc0;transform:rotate(45deg); }
+.taizi-bubble > b:first-child { display:block;font-size:12px;color:var(--brand-red-dark);margin-bottom:1px; }
+.taizi-blue { color:#1f6fff; }
+.taizi-red { color:#e0262d; }
+.taizi-close { position:absolute;right:6px;top:4px;width:24px;height:24px;border-radius:50%;color:#9a7b5a;font-size:18px;line-height:1; }
+.taizi-close:hover { background:#f3dcc0; }
+.taizi-show { display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:4px 12px 4px 4px;border:1px solid #f3dcc0;border-radius:999px;background:#fff8ec;font-size:13px;font-weight:700;color:var(--brand-red-dark); }
+.taizi-show img { border-radius:50%; }

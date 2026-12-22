@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { TaiziTip } from "@/components/TaiziTip";
 import { printLineId, printLineUrl } from "@/lib/print-shop";
 
 interface FoundOrder { orderNo: string; token: string; status: string; statusLabel: string; spec: string; shipping: string; total: string; reported: boolean; createdAt: string }
@@ -38,6 +39,7 @@ export function PrintOrderLookup() {
 
   return <>
     <form className="print-step print-lookup" onSubmit={search}>
+      <TaiziTip>輸入下單時填的電話，就能看到你的名片做到哪一步了！</TaiziTip>
       <label htmlFor="lookup-phone" className="font-bold">下單時填的電話</label>
       <div className="print-lookup-row">
         <input id="lookup-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="0912345678"
