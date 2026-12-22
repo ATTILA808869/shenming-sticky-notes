@@ -1,0 +1,14 @@
+import type { Metadata } from "next";
+import { PageIntro } from "@/components/BrandContent";
+import { PrintOrderForm } from "@/components/PrintOrderForm";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({ title: "名片印刷", path: "/print",
+  description: "上傳自己的名片圖檔，選材質和數量就能下單，轉帳付款後透過官方 LINE 通知我們。" });
+
+export default function PrintPage() {
+  return <main className="container brand-page">
+    <PageIntro title="名片印刷" subtitle="上傳自己設計好的名片圖檔，選好材質和數量就能下單。轉帳後填寫帳戶後五碼，再透過官方 LINE 通知我們。" />
+    <PrintOrderForm />
+  </main>;
+}

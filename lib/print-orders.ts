@@ -1,0 +1,123 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { checkCardImage, isLast5, maxPrintFileBytes, printPrice } from "@/lib/print-shop";
+
+/** Uploads that never became part of an order are dropped after this long. */
+const orphanMs = 24 * 60 * 60 * 1000;
+
+export class PrintOrderError extends Error {
+  constructor(message: string, readonly status = 400) { super(message); }
+}
+
+/** Requests must come from the site's own pages. */
+export function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  return request.headers.get("sec-fetch-site") !== "cross-site"
+    && !(origin && (!URL.canParse(origin) || new URL(origin).host !== host));
+}
+
+const sniff = (b: Buffer) =>
+  b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? "image/png"
+    : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "image/jpeg" : null;
+
+const cleanName = (name: string) => name.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, "_").slice(-120) || "image";
+
+/** Keeps the customer's original file byte for byte; only reads its size. */
+export async function storePrintFile(file: File, side: string) {
+  if (side !== "FRONT" && side !== "BACK") throw new PrintOrderError("請指定正面或背面。");
+  if (file.size > maxPrintFileBytes) throw new PrintOrderError("圖檔超過 4 MB，請壓縮後再上傳。");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const mime = sniff(bytes);
+  if (!mime) throw new PrintOrderError("只能上傳 PNG 或 JPG 圖檔。");
+  const meta = await sharp(bytes).metadata().catch(() => null);
+  if (!meta?.width || !meta.height) throw new PrintOrderError("讀不到這張圖片，請換一張 PNG 或 JPG。");
+  // EXIF orientation 5–8 means the picture is shown rotated by 90°.
+  const [width, height] = (meta.orientation ?? 1) >= 5 ? [meta.height, meta.width] : [meta.width, meta.height];
+  const check = checkCardImage(width, height);
+  if (!check.ok) throw new PrintOrderError(check.error);
+  await prisma.printFile.deleteMany({ where: { orderId: null, createdAt: { lt: new Date(Date.now() - orphanMs) } } }).catch(() => undefined);
+  const id = randomUUID();
+  await prisma.printFile.create({ data: { id, side, fileName: cleanName(file.name), mime, bytes, width, height } });
+  return { id, width, height, warning: check.ok ? check.warning : undefined };
+}
+
+const text = (max: number) => z.string().trim().max(max);
+export const orderInput = z.object({
+  materialCode: z.string(),
+  sides: z.union([z.literal(1), z.literal(2)]),
+  quantity: z.number().int(),
+  shippingMethod: z.enum(["DELIVERY", "PICKUP"]),
+  frontFileId: z.string().uuid(),
+  backFileId: z.string().uuid().optional(),
+  name: text(60).min(1, "請填寫姓名"),
+  phone: text(30).regex(/^[0-9+\-()# ]{8,30}$/, "請填寫正確的電話"),
+  address: text(200).optional(),
+  invoiceTitle: text(100).optional(),
+  taxId: z.string().trim().regex(/^(\d{8})?$/, "統一編號是 8 位數字").optional(),
+  note: text(500).optional()
+});
+
+const orderNo = () => {
+  const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "2-digit", month: "2-digit", day: "2-digit" }).format(new Date()).replaceAll("-", "");
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return "P" + d + "-" + Array.from(randomBytes(4), b => alphabet[b % alphabet.length]).join("");
+};
+
+export async function createPrintOrder(raw: unknown) {
+  const parsed = orderInput.safeParse(raw);
+  if (!parsed.success) throw new PrintOrderError(parsed.error.issues[0]?.message ?? "訂單資料不完整。");
+  const input = parsed.data;
+  const price = printPrice(input.materialCode, input.sides, input.quantity, input.shippingMethod);
+  if (!price) throw new PrintOrderError("請重新選擇材質、面數與數量。");
+  if (input.shippingMethod === "DELIVERY" && !input.address) throw new PrintOrderError("宅配請填寫收件地址。");
+  if (input.sides === 2 && !input.backFileId) throw new PrintOrderError("雙面印刷請上傳背面圖檔。");
+  const fileIds = input.sides === 2 ? [input.frontFileId, input.backFileId!] : [input.frontFileId];
+  const files = await prisma.printFile.findMany({ where: { id: { in: fileIds }, orderId: null }, select: { id: true, side: true } });
+  const sideOf = new Map(files.map(f => [f.id, f.side]));
+  if (sideOf.get(input.frontFileId) !== "FRONT" || (input.sides === 2 && sideOf.get(input.backFileId!) !== "BACK")) {
+    throw new PrintOrderError("圖檔已失效，請重新上傳。");
+  }
+  const id = randomUUID();
+  const token = randomBytes(24).toString("base64url");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const no = orderNo();
+      await prisma.$transaction([
+        prisma.printOrder.create({ data: {
+          id, token, orderNo: no,
+          materialCode: price.material.code, materialName: price.material.name,
+          sides: input.sides, quantity: input.quantity, price: price.price,
+          shippingMethod: input.shippingMethod, shippingFee: price.shippingFee, total: price.total,
+          name: input.name, phone: input.phone,
+          address: input.shippingMethod === "DELIVERY" ? input.address : null,
+          invoiceTitle: input.invoiceTitle || null, taxId: input.taxId || null, note: input.note || null
+        } }),
+        prisma.printFile.updateMany({ where: { id: { in: fileIds }, orderId: null }, data: { orderId: id } })
+      ]);
+      return { token, orderNo: no };
+    } catch (e) {
+      if (attempt < 3 && (e as { code?: string }).code === "P2002") continue;
+      throw e;
+    }
+  }
+}
+
+export async function reportPayment(token: string, last5: unknown) {
+  if (!isLast5(last5)) throw new PrintOrderError("請輸入 5 位數字的帳戶後五碼。");
+  const order = await prisma.printOrder.findUnique({ where: { token }, select: { id: true, status: true } });
+  if (!order) throw new PrintOrderError("找不到這筆訂單。", 404);
+  if (order.status === "CANCELLED") throw new PrintOrderError("這筆訂單已取消，請聯絡官方 LINE。", 409);
+  await prisma.printOrder.update({
+    where: { id: order.id },
+    data: { last5, reportedAt: new Date(), ...(order.status === "AWAITING_PAYMENT" ? { status: "REPORTED" } : {}) }
+  });
+}
+
+export const getOrderByToken = (token: string) => prisma.printOrder.findUnique({
+  where: { token },
+  select: { orderNo: true, status: true, materialName: true, sides: true, quantity: true, price: true, shippingMethod: true,
+    shippingFee: true, total: true, name: true, last5: true, createdAt: true }
+});

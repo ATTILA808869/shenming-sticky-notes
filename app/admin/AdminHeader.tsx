@@ -12,6 +12,7 @@ export function AdminHeader({ section }: { section: AdminSection }) {
       </div>
       <nav className="flex flex-wrap gap-2 border-b border-orange-100 pb-3" aria-label="官網管理">
         <Link href="/admin" className={section === "site" ? "btn-primary" : "btn-secondary"} aria-current={section === "site" ? "page" : undefined}>網站內容</Link>
+        <Link href="/admin/print-orders" className={section === "print-orders" ? "btn-primary" : "btn-secondary"} aria-current={section === "print-orders" ? "page" : undefined}>名片訂單</Link>
         <Link href="/admin/paper-art" className={section === "paper-art" ? "btn-primary" : "btn-secondary"} aria-current={section === "paper-art" ? "page" : undefined}>紙藝商品與圖卡</Link>
         <Link href="/admin/traffic" className={section === "traffic" ? "btn-primary" : "btn-secondary"} aria-current={section === "traffic" ? "page" : undefined}>流量統計</Link>
       </nav>

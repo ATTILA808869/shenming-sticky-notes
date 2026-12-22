@@ -7,8 +7,8 @@ export const oauthSeconds = 10 * 60;
 export const callbackPath = "/admin/auth/callback";
 
 const opaque = /^[A-Za-z0-9_-]{43}$/;
-export type AdminSection = "site" | "paper-art" | "traffic";
-export const adminSection = (value: unknown): AdminSection => value === "paper-art" || value === "traffic" ? value : "site";
+export type AdminSection = "site" | "paper-art" | "traffic" | "print-orders";
+export const adminSection = (value: unknown): AdminSection => value === "paper-art" || value === "traffic" || value === "print-orders" ? value : "site";
 export const adminDestination = (section: AdminSection) => section === "site" ? "/admin" : "/admin/" + section;
 
 export function siteAdminConfig(env: Readonly<Record<string, string | undefined>> = process.env) {

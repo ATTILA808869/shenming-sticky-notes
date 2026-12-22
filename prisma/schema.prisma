@@ -36,6 +36,50 @@ model SiteImage {
   createdAt DateTime @default(now())
 }
 
+// 名片線上下單（prisma/sql/print-order-004.sql）
+model PrintOrder {
+  id             String      @id @db.VarChar(36)
+  orderNo        String      @unique @db.VarChar(20)
+  token          String      @unique @db.VarChar(40)
+  status         String      @default("AWAITING_PAYMENT") @db.VarChar(20)
+  materialCode   String      @db.VarChar(10)
+  materialName   String      @db.VarChar(40)
+  sides          Int
+  quantity       Int
+  price          Int
+  shippingMethod String      @db.VarChar(10)
+  shippingFee    Int
+  total          Int
+  name           String      @db.VarChar(60)
+  phone          String      @db.VarChar(30)
+  address        String?     @db.VarChar(200)
+  invoiceTitle   String?     @db.VarChar(100)
+  taxId          String?     @db.VarChar(8)
+  note           String?     @db.VarChar(500)
+  last5          String?     @db.VarChar(5)
+  reportedAt     DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @default(now()) @updatedAt
+  files          PrintFile[]
+
+  @@index([createdAt])
+}
+
+model PrintFile {
+  id        String      @id @db.VarChar(36)
+  orderId   String?     @db.VarChar(36)
+  order     PrintOrder? @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  side      String      @db.VarChar(5)
+  fileName  String      @db.VarChar(200)
+  mime      String      @db.VarChar(32)
+  bytes     Bytes
+  width     Int
+  height    Int
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+}
+
 model SiteDataMigration {
   key       String   @id
   appliedAt DateTime @default(now())
