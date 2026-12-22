@@ -141,7 +141,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
 
     <section className="print-step">
       <h2><span>2</span>上傳名片圖檔</h2>
-      <p className="print-hint">PNG 或 JPG，每張 4 MB 以內。尺寸 92×56 mm（含出血）或 90×54 mm，直式、橫式都可以。文字請離裁切線 3 mm 以上。</p>
+      <p className="print-hint">PNG 或 JPG，每張 4 MB 以內。尺寸 92×56 mm（含出血）或 90×54 mm，直式、橫式都可以。文字請離裁切線 3 mm 以上。我們會依上傳的圖檔直接印刷，請自行確認尺寸與文字位置。</p>
       <PrintGuideLegend />
       <details className="print-help print-help-inline">
         <summary>圖片尺寸不對、不會做？點這裡看怎麼改（附 AI 提示詞）</summary>

@@ -73,7 +73,7 @@ export function PrintSizeHelp() {
       <li><b>Android</b>：相簿多半沒有接近的比例，建議用上面的 Canva 方法。</li>
       <li>裁切會切掉邊緣，裁之前確認文字沒有太靠邊。圖片最短的一邊至少要 600 像素，太小印出來會模糊。</li>
     </ul>
-    <p className="print-help-note">還是不會改？把圖傳到官方 LINE，我們幫你看。</p>
+    <p className="print-help-note"><b>請自行確認圖檔尺寸與文字位置，我們會依照你上傳的圖檔直接印刷，不另外修改或檢查稿件。</b></p>
   </div>;
 }
 
