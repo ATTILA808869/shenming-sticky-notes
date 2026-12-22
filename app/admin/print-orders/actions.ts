@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { newBindCode, notifyShop, removeLineTarget } from "@/lib/line-notify";
 import { prisma } from "@/lib/prisma";
 import { randomBytes } from "node:crypto";
 import { isPrintStatus, printPricingKey, printQuantities, printSides, shippingLabels, shippingMethods, type PrintMaterial, type PrintPricing } from "@/lib/print-shop";
@@ -61,4 +62,22 @@ export async function savePrintPricing(form: FormData) {
   revalidatePath("/print");
   revalidatePath("/admin/print-orders/pricing");
   redirect("/admin/print-orders/pricing?saved=" + (ok ? "saved" : "error"));
+}
+
+export async function lineNewBindCode() {
+  await requireSiteAdmin("print-orders");
+  await newBindCode();
+  redirect("/admin/print-orders/pricing?line=code#line");
+}
+
+export async function lineRemove(form: FormData) {
+  await requireSiteAdmin("print-orders");
+  await removeLineTarget(value(form, "id"));
+  redirect("/admin/print-orders/pricing?line=removed#line");
+}
+
+export async function lineTest() {
+  await requireSiteAdmin("print-orders");
+  const n = await notifyShop("✅ 測試：名片訂單通知設定成功。之後有新訂單或客人回報付款都會傳到這裡。").catch(() => 0);
+  redirect(`/admin/print-orders/pricing?line=${n ? "sent" : "failed"}#line`);
 }

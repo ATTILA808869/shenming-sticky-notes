@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkCardImage, defaultPricing, isLast5, parsePricing, paymentNotice, printPrice } from "./print-shop";
+import { checkCardImage, defaultPricing, isLast5, parsePricing, printPrice } from "./print-shop";
 
 const P = defaultPricing;
 
@@ -24,14 +24,9 @@ test("card images: ratio and resolution", () => {
   assert.ok(low.ok && low.warning);
 });
 
-test("last five digits and the notice text", () => {
+test("last five digits", () => {
   assert.ok(isLast5("01234"));
   assert.ok(!isLast5("1234") && !isLast5("12a45") && !isLast5(12345));
-  const t = paymentNotice({ orderNo: "P261222-ABCD", name: "林小晴", total: 430, last5: "54321" });
-  assert.match(t, /已完成轉帳通知/);
-  assert.match(t, /P261222-ABCD/);
-  assert.match(t, /NT\$430/);
-  assert.match(t, /54321/);
 });
 
 test("saved pricing: edits, new items, disabled items and bad data", () => {
@@ -60,7 +55,3 @@ test("bleed guess from the image ratio", async () => {
   assert.equal(guessBleed(661, 1087), "INCLUDED");
 });
 
-test("LINE link opens the official chat with the notice typed in", async () => {
-  const { lineMessageUrl } = await import("./print-shop");
-  assert.equal(lineMessageUrl("已付款 A&B"), "https://line.me/R/oaMessage/%40509nbhbb/?" + encodeURIComponent("已付款 A&B"));
-});

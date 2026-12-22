@@ -168,3 +168,4 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .lg-safe { border-top:2px dashed #1f5fbf; }
 .print-bleed { display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px; }
 .print-bleed label { display:inline-flex;align-items:center;gap:5px;cursor:pointer; }
+.print-done { display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:10px;background:#e8f6ef;color:#14553c;font-weight:700;line-height:1.6; }

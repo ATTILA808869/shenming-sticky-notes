@@ -15,7 +15,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ tok
   if (!order) notFound();
   const shipping = shippingLabels[order.shippingMethod as ShippingMethod] ?? order.shippingMethod;
   return <main className="container brand-page">
-    <PageIntro title="訂單已建立" subtitle="請依下方資訊轉帳。這個網址請留著，之後可以回來查看。" parent={{ label: "名片印刷", href: "/print" }} />
+    <PageIntro title="訂單已建立" subtitle="請依下方資訊轉帳，轉帳後填寫帳戶後五碼按「通知店家」就完成了。這個網址請留著，之後可以回來查看。" parent={{ label: "名片印刷", href: "/print" }} />
     <section className="print-step">
       <h2>訂單內容</h2>
       <dl className="print-dl">
@@ -29,6 +29,6 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ tok
     </section>
     {order.status === "CANCELLED"
       ? <p className="print-error">這筆訂單已取消。有問題請聯絡官方 LINE。</p>
-      : <PrintPayment token={token} orderNo={order.orderNo} name={order.name} total={order.total} savedLast5={order.last5 ?? ""} />}
+      : <PrintPayment token={token} orderNo={order.orderNo} total={order.total} savedLast5={order.last5 ?? ""} />}
   </main>;
 }
