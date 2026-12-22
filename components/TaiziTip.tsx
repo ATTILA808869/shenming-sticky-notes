@@ -27,7 +27,7 @@ export function TaiziTip({ children }: { children: React.ReactNode }) {
   if (hidden) return null;
   return <div className="taizi-tip" role="note">
     {/* eslint-disable-next-line @next/next/no-img-element -- tiny static mascot */}
-    <img src="/images/print-guide-taizi.png" alt="三太子" width={56} height={56} />
+    <img src="/images/print-guide-taizi.webp" alt="三太子" width={56} height={56} />
     <p className="taizi-bubble"><b>三太子小提醒</b>{children}</p>
     <button type="button" className="taizi-close" onClick={() => setHidden(true)} aria-label="收起三太子提示" title="收起三太子提示">×</button>
   </div>;
@@ -39,6 +39,6 @@ export function TaiziToggle() {
   if (!hidden) return null;
   return <button type="button" className="taizi-show" onClick={() => setHidden(false)}>
     {/* eslint-disable-next-line @next/next/no-img-element -- tiny static mascot */}
-    <img src="/images/print-guide-taizi.png" alt="" width={24} height={24} />叫三太子回來解說
+    <img src="/images/print-guide-taizi.webp" alt="" width={24} height={24} />叫三太子回來解說
   </button>;
 }
