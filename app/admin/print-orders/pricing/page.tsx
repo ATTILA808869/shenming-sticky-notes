@@ -5,7 +5,8 @@ import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "../../AdminHeader";
 import { SaveButton } from "../../SaveButton";
 import { SaveNotice } from "../../SaveNotice";
-import { savePrintPricing } from "../actions";
+import { currentBindCode, getLineTargets, lineConfig } from "@/lib/line-notify";
+import { lineNewBindCode, lineRemove, lineTest, savePrintPricing } from "../actions";
 
 export const metadata = { title: "名片價格與品項", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -20,9 +21,18 @@ const messages: Record<string, [string, boolean]> = {
 
 const blank: PrintMaterial = { code: "", name: "", enabled: true, prices: { 1: { 200: null, 300: null, 500: null }, 2: { 200: null, 300: null, 500: null } } };
 
-export default async function PrintPricingPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+const lineMessages: Record<string, [string, boolean]> = {
+  code: ["已產生綁定碼，30 分鐘內有效。", true], removed: ["已移除通知對象。", true],
+  sent: ["已送出測試通知，請看 LINE。", true], failed: ["測試通知沒有送出。請確認金鑰設定正確、而且至少綁定了一個通知對象。", false]
+};
+const dateTime = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", dateStyle: "short", timeStyle: "short", hour12: false });
+
+export default async function PrintPricingPage({ searchParams }: { searchParams: Promise<{ saved?: string; line?: string }> }) {
   await requireSiteAdmin("print-orders");
-  const { saved } = await searchParams;
+  const { saved, line } = await searchParams;
+  const [targets, code] = await Promise.all([getLineTargets().catch(() => []), currentBindCode().catch(() => null)]);
+  const lineReady = Boolean(lineConfig());
+  const lineNotice = line && Object.hasOwn(lineMessages, line) ? lineMessages[line] : null;
   const pricing = await getPrintPricing();
   const rows = [...pricing.materials, blank, blank];
   const notice = saved && Object.hasOwn(messages, saved) ? messages[saved] : null;
@@ -90,6 +100,27 @@ export default async function PrintPricingPage({ searchParams }: { searchParams:
         </section>
         <div><SaveButton>儲存價格與品項</SaveButton></div>
       </form>
+
+      <section id="line" className="temple-card grid scroll-mt-36 gap-3 p-4 sm:p-6">
+        <h2 className="text-2xl font-black">新訂單 LINE 通知</h2>
+        <p className="text-sm text-neutral-600">客人送出訂單、回報已付款時，官方 LINE 會自動傳訊息給下面的通知對象（你的個人 LINE 或工作群組），客人不用自己傳。</p>
+        {lineNotice && <SaveNotice key={line} message={lineNotice[0]} ok={lineNotice[1]} />}
+        {!lineReady ? <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">還沒設定 LINE 金鑰。請在 Vercel 的環境變數加上 <code>LINE_CHANNEL_SECRET</code> 和 <code>LINE_CHANNEL_ACCESS_TOKEN</code>，並把 LINE 的 Webhook 網址設成 <code>https://shenming-sticky-notes.vercel.app/api/line/webhook</code>，重新部署後這裡就能使用。</p> : <>
+          <h3 className="font-bold">通知對象</h3>
+          {targets.length ? <ul className="grid gap-2">{targets.map(t => <li key={t.id} className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold">{t.label}</span><span className="text-neutral-600">{dateTime.format(new Date(t.addedAt))} 綁定</span>
+            <form action={lineRemove}><input type="hidden" name="id" value={t.id} /><button className="btn-secondary">移除</button></form>
+          </li>)}</ul> : <p className="text-sm text-neutral-600">還沒有通知對象。</p>}
+          <div className="grid gap-2 rounded-md bg-orange-50 p-3 text-sm">
+            {code ? <p>用要收通知的 LINE 帳號（或在已加入官方帳號的群組裡）傳這句話給官方帳號 {""}<b>@509nbhbb</b>：<br /><span className="text-2xl font-black tracking-widest">綁定 {code.code}</span><br /><span className="text-neutral-600">{dateTime.format(code.expires)} 前有效。之後不想收通知，在那個對話傳「取消訂單通知」即可。</span></p>
+              : <p>要新增通知對象，先產生綁定碼。</p>}
+            <div className="flex flex-wrap gap-2">
+              <form action={lineNewBindCode}><SaveButton className="btn-secondary w-fit">{code ? "重新產生綁定碼" : "產生綁定碼"}</SaveButton></form>
+              {targets.length > 0 && <form action={lineTest}><SaveButton className="btn-primary w-fit">傳送測試通知</SaveButton></form>}
+            </div>
+          </div>
+        </>}
+      </section>
     </main>
   );
 }

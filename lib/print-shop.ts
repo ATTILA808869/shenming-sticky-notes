@@ -137,17 +137,6 @@ export const isLast5 = (v: unknown): v is string => typeof v === "string" && /^\
 const twd = (n: number) => "NT$" + n.toLocaleString("zh-TW");
 export const formatTwd = twd;
 
-/** 客人複製後貼到官方 LINE 的「已付款」通知。 */
-export function paymentNotice(o: { orderNo: string; name: string; total: number; last5: string }) {
-  return [
-    "【已完成轉帳通知】",
-    `訂單編號：${o.orderNo}`,
-    `訂購人：${o.name}`,
-    `轉帳金額：${twd(o.total)}`,
-    `匯款帳戶後五碼：${o.last5}`,
-    "麻煩幫我確認，謝謝！"
-  ].join("\n");
-}
 
 /** 名片下單用的官方 LINE（@509nbhbb）。 */
 export const printLineUrl = "https://lin.ee/V0ooiaY";
@@ -165,5 +154,3 @@ export function guessBleed(width: number, height: number): BleedMode {
 }
 export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "已含出血（92×56 mm）", TRIM: "只有成品尺寸（90×54 mm）" };
 
-/** Opens a chat with the official account with the text already typed in; the customer only taps send. */
-export const lineMessageUrl = (text: string) => `https://line.me/R/oaMessage/${encodeURIComponent(printLineId)}/?${encodeURIComponent(text)}`;

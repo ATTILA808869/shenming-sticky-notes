@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkCardImage, isLast5, maxPrintFileBytes, parsePricing, printPrice, printPricingKey } from "@/lib/print-shop";
+import { checkCardImage, formatTwd, isLast5, shippingLabels, maxPrintFileBytes, parsePricing, printPrice, printPricingKey } from "@/lib/print-shop";
 
 /** Uploads that never became part of an order are dropped after this long. */
 const orphanMs = 24 * 60 * 60 * 1000;
@@ -109,7 +109,15 @@ export async function createPrintOrder(raw: unknown) {
         prisma.printFile.updateMany({ where: { id: input.frontFileId, orderId: null }, data: { orderId: id, bleed: input.frontBleed ?? null } }),
         ...(input.sides === 2 ? [prisma.printFile.updateMany({ where: { id: input.backFileId!, orderId: null }, data: { orderId: id, bleed: input.backBleed ?? null } })] : [])
       ]);
-      return { token, orderNo: no };
+      const notice = [
+        "🆕 新的名片訂單 " + no,
+        `${price.material.name}・${input.sides === 2 ? "雙面" : "單面"}・${input.quantity} 張`,
+        `${shippingLabels[input.shippingMethod]}：${input.address ?? ""}`,
+        `收件人：${input.name}　${input.phone}`,
+        `金額：${formatTwd(price.total)}（待付款）`,
+        adminLink()
+      ].join("\n");
+      return { token, orderNo: no, notice };
     } catch (e) {
       if (attempt < 3 && (e as { code?: string }).code === "P2002") continue;
       throw e;
@@ -119,14 +127,17 @@ export async function createPrintOrder(raw: unknown) {
 
 export async function reportPayment(token: string, last5: unknown) {
   if (!isLast5(last5)) throw new PrintOrderError("請輸入 5 位數字的帳戶後五碼。");
-  const order = await prisma.printOrder.findUnique({ where: { token }, select: { id: true, status: true } });
+  const order = await prisma.printOrder.findUnique({ where: { token }, select: { id: true, status: true, orderNo: true, name: true, total: true } });
   if (!order) throw new PrintOrderError("找不到這筆訂單。", 404);
   if (order.status === "CANCELLED") throw new PrintOrderError("這筆訂單已取消，請聯絡官方 LINE。", 409);
   await prisma.printOrder.update({
     where: { id: order.id },
     data: { last5, reportedAt: new Date(), ...(order.status === "AWAITING_PAYMENT" ? { status: "REPORTED" } : {}) }
   });
+  return ["💰 客人回報已付款 " + order.orderNo, `訂購人：${order.name}`, `金額：${formatTwd(order.total)}`, `匯款帳戶後五碼：${last5}`, "請核對入帳後到後台改成「已確認收款」。", adminLink()].join("\n");
 }
+
+const adminLink = () => (process.env.SITE_ADMIN_ORIGIN?.trim() || "https://shenming-sticky-notes.vercel.app").replace(/\/$/, "") + "/admin/print-orders";
 
 export const getOrderByToken = (token: string) => prisma.printOrder.findUnique({
   where: { token },

@@ -1,7 +1,8 @@
 "use client";
 
+import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
-import { bankInfo, formatTwd, isLast5, lineMessageUrl, paymentNotice, printLineId, printLineUrl } from "@/lib/print-shop";
+import { bankInfo, formatTwd, isLast5, printLineId, printLineUrl } from "@/lib/print-shop";
 
 async function copyText(text: string) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }
@@ -15,21 +16,20 @@ async function copyText(text: string) {
   return done;
 }
 
-export function PrintPayment({ token, orderNo, name, total, savedLast5 }: { token: string; orderNo: string; name: string; total: number; savedLast5: string }) {
+export function PrintPayment({ token, orderNo, total, savedLast5 }: { token: string; orderNo: string; total: number; savedLast5: string }) {
   const [open, setOpen] = useState(Boolean(savedLast5));
   const [last5, setLast5] = useState(savedLast5);
   const [saved, setSaved] = useState(savedLast5);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
-  const notice = saved ? paymentNotice({ orderNo, name, total, last5: saved }) : "";
 
-  async function save() {
+  async function send() {
     if (!isLast5(last5)) { setMsg("請輸入 5 位數字的帳戶後五碼。"); return; }
     setSaving(true); setMsg("");
     try {
       const res = await fetch(`/api/print/orders/${token}/report`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ last5 }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setMsg(data.error ?? "沒有存到後五碼，請再試一次。");
+      if (!res.ok) setMsg(data.error ?? "沒有送出，請再試一次。");
       else setSaved(last5);
     } catch {
       setMsg("網路中斷，請再試一次。");
@@ -56,18 +56,13 @@ export function PrintPayment({ token, orderNo, name, total, savedLast5 }: { toke
     <div className="flex flex-wrap items-center gap-2">
       <input id="last5" className="input print-last5" inputMode="numeric" maxLength={5} autoComplete="off" placeholder="12345"
         value={last5} onChange={e => setLast5(e.target.value.replace(/\D/g, "").slice(0, 5))} />
-      <button type="button" className="btn-primary" disabled={saving || last5.length !== 5} onClick={save}>{saving ? "儲存中…" : "產生付款通知"}</button>
+      <button type="button" className="btn-primary" disabled={saving || last5.length !== 5 || last5 === saved} onClick={send}>
+        {saving ? "送出中…" : saved ? "更新後五碼" : "已完成轉帳，通知店家"}
+      </button>
     </div>
-
-    {saved && <>
-      <label className="mt-4 grid gap-1 text-sm font-semibold" htmlFor="notice">已付款通知</label>
-      <textarea id="notice" className="input print-notice" readOnly value={notice} onFocus={e => e.target.select()} />
-      <div className="flex flex-wrap gap-2">
-        <a className="print-line" href={lineMessageUrl(notice)} target="_blank" rel="noopener noreferrer">傳送付款通知到官方 LINE</a>
-        <button type="button" className="btn-secondary" onClick={async () => setMsg(await copyText(notice) ? "已複製，可以貼到官方 LINE 對話。" : "請手動選取上方文字複製。")}>複製文字</button>
-      </div>
-      <p className="print-hint">按下綠色按鈕會打開官方 LINE 對話，訊息已經幫你填好，只要按「傳送」。打不開的話，請按「複製文字」，再<a href={printLineUrl} target="_blank" rel="noopener noreferrer" className="underline">加入官方 LINE（{printLineId}）</a>貼上傳送。我們核對入帳後就會開始印製。</p>
-    </>}
-    <p role="status" className="print-hint">{msg}</p>
+    {saved && <p className="print-done" role="status"><CheckCircle2 size={20} aria-hidden="true" />
+      已通知店家：訂單 {orderNo}，後五碼 {saved}。我們核對入帳後就會開始印製。</p>}
+    {msg && <p role="status" className="print-hint">{msg}</p>}
+    <p className="print-hint">有問題可以聯絡<a href={printLineUrl} target="_blank" rel="noopener noreferrer" className="underline">官方 LINE（{printLineId}）</a>。</p>
   </section>;
 }
