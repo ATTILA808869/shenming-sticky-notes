@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { activeMaterials, activeShipping, checkCardImage, formatTwd, printPrice, printQuantities, printSides, shippingLabels, type PrintPricing, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
+import { PrintCardGuide, PrintGuideLegend } from "@/components/PrintCardGuide";
+import { activeMaterials, activeShipping, bleedLabels, checkCardImage, guessBleed, type BleedMode, formatTwd, printPrice, printQuantities, printSides, shippingLabels, type PrintPricing, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
 
 type Side = "FRONT" | "BACK";
-type Upload = { state: "idle" } | { state: "busy"; preview: string } | { state: "done"; id: string; preview: string; name: string; warning?: string } | { state: "error"; error: string; preview?: string };
+type Upload = { state: "idle" } | { state: "busy"; preview: string } | { state: "done"; id: string; preview: string; name: string; warning?: string; width: number; height: number; bleed: BleedMode } | { state: "error"; error: string; preview?: string };
 
 const sideName: Record<Side, string> = { FRONT: "正面", BACK: "背面" };
 
@@ -48,7 +49,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
     setChoice(c);
   }
   const [files, setFiles] = useState<Record<Side, Upload>>({ FRONT: { state: "idle" }, BACK: { state: "idle" } });
-  const [form, setForm] = useState({ name: "", phone: "", address: "", invoiceTitle: "", taxId: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", email: "", address: "", invoiceTitle: "", taxId: "", note: "" });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const price = printPrice(pricing, material, sides, qty, shipping);
@@ -62,8 +63,10 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
     const set = (u: Upload) => setFiles(f => ({ ...f, [side]: u }));
     if (!["image/png", "image/jpeg"].includes(file.type)) return set({ state: "error", error: "只能上傳 PNG 或 JPG 圖檔。" });
     if (file.size > 4 * 1024 * 1024) return set({ state: "error", error: "圖檔超過 4 MB，請壓縮後再上傳。", preview });
+    let size: { width: number; height: number };
     try {
-      const check = checkCardImage(...Object.values(await readSize(preview)) as [number, number]);
+      size = await readSize(preview);
+      const check = checkCardImage(size.width, size.height);
       if (!check.ok) return set({ state: "error", error: check.error, preview });
     } catch {
       return set({ state: "error", error: "讀不到這張圖片，請換一張 PNG 或 JPG。" });
@@ -76,7 +79,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
       const res = await fetch("/api/print/upload", { method: "POST", body });
       const data = await res.json().catch(() => ({ error: "上傳失敗，請再試一次。" }));
       if (!res.ok) return set({ state: "error", error: data.error, preview });
-      set({ state: "done", id: data.id, preview, name: file.name, warning: data.warning });
+      set({ state: "done", id: data.id, preview, name: file.name, warning: data.warning, ...size, bleed: guessBleed(size.width, size.height) });
     } catch {
       set({ state: "error", error: "網路中斷，請再上傳一次。", preview });
     }
@@ -89,11 +92,13 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
     if (!ready) return setError(sides === 2 ? "請先上傳正面和背面圖檔。" : "請先上傳正面圖檔。");
     setSending(true);
     const id = (s: Side) => { const f = files[s]; return f.state === "done" ? f.id : undefined; };
+    const bleedOf = (s: Side) => { const f = files[s]; return f.state === "done" ? f.bleed : undefined; };
     try {
       const res = await fetch("/api/print/orders", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ materialCode: material, sides, quantity: qty, shippingMethod: shipping,
-          frontFileId: id("FRONT"), backFileId: sides === 2 ? id("BACK") : undefined, ...form })
+          frontFileId: id("FRONT"), backFileId: sides === 2 ? id("BACK") : undefined,
+          frontBleed: bleedOf("FRONT"), backBleed: sides === 2 ? bleedOf("BACK") : undefined, ...form })
       });
       const data = await res.json().catch(() => ({ error: "訂單沒有建立成功，請再試一次。" }));
       if (!res.ok) { setError(data.error); setSending(false); return; }
@@ -135,6 +140,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
     <section className="print-step">
       <h2><span>2</span>上傳名片圖檔</h2>
       <p className="print-hint">PNG 或 JPG，每張 4 MB 以內。尺寸 92×56 mm（含出血）或 90×54 mm，直式、橫式都可以。文字請離裁切線 3 mm 以上。</p>
+      <PrintGuideLegend />
       <div className="print-uploads">
         {need.map(side => {
           const f = files[side];
@@ -142,8 +148,18 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
             <label className="grid gap-2 text-sm font-semibold">{sideName[side]}圖檔
               <input type="file" accept="image/png,image/jpeg" onChange={e => upload(side, e.target.files?.[0])} aria-describedby={`msg-${side}`} />
             </label>
-            {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
-            {"preview" in f && f.preview && <img src={f.preview} alt={sideName[side] + "預覽"} className="print-preview" />}
+            {f.state === "done" ? <>
+              <PrintCardGuide src={f.preview} alt={sideName[side] + "預覽"} width={f.width} height={f.height} bleed={f.bleed} />
+              <div className="print-bleed" role="radiogroup" aria-label={sideName[side] + "圖檔尺寸"}>
+                {(["INCLUDED", "TRIM"] as BleedMode[]).map(m => <label key={m}>
+                  <input type="radio" name={"bleed-" + side} checked={f.bleed === m} onChange={() => setFiles(x => ({ ...x, [side]: { ...f, bleed: m } }))} />{bleedLabels[m]}
+                </label>)}
+              </div>
+              {f.bleed === "TRIM" && <p className="print-warn">沒有出血的圖檔，裁切時邊緣可能露出一點白邊。背景滿版的設計建議改用 92×56 mm 含出血。</p>}
+            </> : "preview" in f && f.preview ? <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
+              <img src={f.preview} alt={sideName[side] + "預覽"} className="print-preview" />
+            </> : null}
             <p id={`msg-${side}`} role="status" className={f.state === "error" ? "print-error" : f.state === "done" && f.warning ? "print-warn" : "print-ok"}>
               {f.state === "busy" ? "上傳中…" : f.state === "error" ? f.error : f.state === "done" ? (f.warning ?? "上傳完成") : ""}
             </p>
@@ -160,9 +176,12 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
         </Choice>)}
       </div>
       <div className="print-fields">
-        {field("name", "姓名", { autoComplete: "name", required: true })}
-        {field("phone", "電話", { type: "tel", autoComplete: "tel", required: true })}
-        {shipping === "DELIVERY" && field("address", "收件地址", { autoComplete: "street-address", required: true })}
+        {field("name", "收件人姓名", { autoComplete: "name", required: true })}
+        {field("phone", "收件人電話", { type: "tel", autoComplete: "tel", required: true })}
+        {field("email", shipping === "PICKUP" ? "收件人 Email" : "Email（選填）", { type: "email", autoComplete: "email", required: shipping === "PICKUP" })}
+        {shipping === "DELIVERY"
+          ? field("address", "收件地址", { autoComplete: "street-address", required: true })
+          : field("address", "指定 7-11 門市（店名或店號）", { required: true, placeholder: "例：彰化中正門市 123456" })}
         {field("invoiceTitle", "發票抬頭（選填）")}
         {field("taxId", "統一編號（選填）", { inputMode: "numeric", maxLength: 8 })}
         <label className="grid gap-1 text-sm font-semibold">備註（選填）

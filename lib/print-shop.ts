@@ -20,7 +20,7 @@ export interface PrintPricing {
 export const printQuantities: PrintQty[] = [200, 300, 500];
 export const printSides: PrintSides[] = [1, 2];
 export const shippingMethods: ShippingMethod[] = ["DELIVERY", "PICKUP"];
-export const shippingLabels: Record<ShippingMethod, string> = { DELIVERY: "宅配", PICKUP: "自取" };
+export const shippingLabels: Record<ShippingMethod, string> = { DELIVERY: "宅配", PICKUP: "7-11 超商交貨便" };
 
 const p = (s200: number, s300: number, s500: number, d200: number, d300: number, d500: number) =>
   ({ 1: { 200: s200, 300: s300, 500: s500 }, 2: { 200: d200, 300: d300, 500: d500 } }) as PrintMaterial["prices"];
@@ -39,7 +39,7 @@ export const defaultPricing: PrintPricing = {
   ],
   shipping: {
     DELIVERY: { label: "宅配", fee: 100, enabled: true },
-    PICKUP: { label: "自取", fee: 0, enabled: true }
+    PICKUP: { label: "7-11 超商交貨便", fee: 60, enabled: true }
   }
 };
 
@@ -152,3 +152,18 @@ export function paymentNotice(o: { orderNo: string; name: string; total: number;
 /** 名片下單用的官方 LINE（@509nbhbb）。 */
 export const printLineUrl = "https://lin.ee/V0ooiaY";
 export const printLineId = "@509nbhbb";
+
+/** 圖檔是否已含出血：INCLUDED＝92×56 mm（四邊各 1 mm 出血），TRIM＝只有成品 90×54 mm。 */
+export type BleedMode = "INCLUDED" | "TRIM";
+export const isBleedMode = (v: unknown): v is BleedMode => v === "INCLUDED" || v === "TRIM";
+export const card = { trimW: 90, trimH: 54, bleed: 1, safe: 3 };
+/** 依長寬比猜：比較接近 92:56 就當作已含出血。 */
+export function guessBleed(width: number, height: number): BleedMode {
+  const r = Math.max(width, height) / Math.min(width, height);
+  const withBleed = (card.trimW + 2 * card.bleed) / (card.trimH + 2 * card.bleed);
+  return Math.abs(r - withBleed) <= Math.abs(r - card.trimW / card.trimH) ? "INCLUDED" : "TRIM";
+}
+export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "已含出血（92×56 mm）", TRIM: "只有成品尺寸（90×54 mm）" };
+
+/** Opens a chat with the official account with the text already typed in; the customer only taps send. */
+export const lineMessageUrl = (text: string) => `https://line.me/R/oaMessage/${encodeURIComponent(printLineId)}/?${encodeURIComponent(text)}`;

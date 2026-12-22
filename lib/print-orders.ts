@@ -58,8 +58,11 @@ export const orderInput = z.object({
   shippingMethod: z.enum(["DELIVERY", "PICKUP"]),
   frontFileId: z.string().uuid(),
   backFileId: z.string().uuid().optional(),
+  frontBleed: z.enum(["INCLUDED", "TRIM"]).optional(),
+  backBleed: z.enum(["INCLUDED", "TRIM"]).optional(),
   name: text(60).min(1, "請填寫姓名"),
   phone: text(30).regex(/^[0-9+\-()# ]{8,30}$/, "請填寫正確的電話"),
+  email: z.string().trim().max(120).optional(),
   address: text(200).optional(),
   invoiceTitle: text(100).optional(),
   taxId: z.string().trim().regex(/^(\d{8})?$/, "統一編號是 8 位數字").optional(),
@@ -78,7 +81,9 @@ export async function createPrintOrder(raw: unknown) {
   const input = parsed.data;
   const price = printPrice(await getPrintPricing(), input.materialCode, input.sides, input.quantity, input.shippingMethod);
   if (!price) throw new PrintOrderError("請重新選擇材質、面數與數量。");
-  if (input.shippingMethod === "DELIVERY" && !input.address) throw new PrintOrderError("宅配請填寫收件地址。");
+  if (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) throw new PrintOrderError("請填寫正確的 Email。");
+  if (input.shippingMethod === "PICKUP" && !input.email) throw new PrintOrderError("7-11 交貨便請填寫收件人 Email。");
+  if (!input.address) throw new PrintOrderError(input.shippingMethod === "DELIVERY" ? "宅配請填寫收件地址。" : "請填寫指定的 7-11 門市（店名或店號）。");
   if (input.sides === 2 && !input.backFileId) throw new PrintOrderError("雙面印刷請上傳背面圖檔。");
   const fileIds = input.sides === 2 ? [input.frontFileId, input.backFileId!] : [input.frontFileId];
   const files = await prisma.printFile.findMany({ where: { id: { in: fileIds }, orderId: null }, select: { id: true, side: true } });
@@ -97,11 +102,12 @@ export async function createPrintOrder(raw: unknown) {
           materialCode: price.material.code, materialName: price.material.name,
           sides: input.sides, quantity: input.quantity, price: price.price,
           shippingMethod: input.shippingMethod, shippingFee: price.shippingFee, total: price.total,
-          name: input.name, phone: input.phone,
-          address: input.shippingMethod === "DELIVERY" ? input.address : null,
+          name: input.name, phone: input.phone, email: input.email || null,
+          address: input.address,
           invoiceTitle: input.invoiceTitle || null, taxId: input.taxId || null, note: input.note || null
         } }),
-        prisma.printFile.updateMany({ where: { id: { in: fileIds }, orderId: null }, data: { orderId: id } })
+        prisma.printFile.updateMany({ where: { id: input.frontFileId, orderId: null }, data: { orderId: id, bleed: input.frontBleed ?? null } }),
+        ...(input.sides === 2 ? [prisma.printFile.updateMany({ where: { id: input.backFileId!, orderId: null }, data: { orderId: id, bleed: input.backBleed ?? null } })] : [])
       ]);
       return { token, orderNo: no };
     } catch (e) {

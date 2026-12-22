@@ -8,7 +8,7 @@ test("price comes from the table plus shipping", () => {
   const p = printPrice(P, "BC02", 2, 200, "DELIVERY")!;
   assert.equal(p.price, 330);
   assert.equal(p.total, 430);
-  assert.equal(printPrice(P, "BC08", 1, 500, "PICKUP")!.total, 920);
+  assert.equal(printPrice(P, "BC08", 1, 500, "PICKUP")!.total, 980);
   assert.equal(printPrice(P, "BC02", 3, 200, "DELIVERY"), null);
   assert.equal(printPrice(P, "BC02", 2, 250, "DELIVERY"), null);
   assert.equal(printPrice(P, "NOPE", 2, 200, "DELIVERY"), null);
@@ -51,4 +51,16 @@ test("saved pricing: edits, new items, disabled items and bad data", () => {
   assert.equal(printPrice(saved, "BC02", 1, 200, "PICKUP"), null, "pickup off");
   assert.equal(parsePricing("not json"), defaultPricing);
   assert.equal(parsePricing(JSON.stringify({ materials: [] })), defaultPricing);
+});
+
+test("bleed guess from the image ratio", async () => {
+  const { guessBleed } = await import("./print-shop");
+  assert.equal(guessBleed(1087, 661), "INCLUDED"); // 92×56 at 300 dpi
+  assert.equal(guessBleed(1063, 638), "TRIM"); // 90×54 at 300 dpi
+  assert.equal(guessBleed(661, 1087), "INCLUDED");
+});
+
+test("LINE link opens the official chat with the notice typed in", async () => {
+  const { lineMessageUrl } = await import("./print-shop");
+  assert.equal(lineMessageUrl("已付款 A&B"), "https://line.me/R/oaMessage/%40509nbhbb/?" + encodeURIComponent("已付款 A&B"));
 });

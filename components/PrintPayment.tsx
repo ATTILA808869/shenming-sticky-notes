@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { bankInfo, formatTwd, isLast5, paymentNotice, printLineId, printLineUrl } from "@/lib/print-shop";
+import { bankInfo, formatTwd, isLast5, lineMessageUrl, paymentNotice, printLineId, printLineUrl } from "@/lib/print-shop";
 
 async function copyText(text: string) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back below */ }
@@ -60,13 +60,13 @@ export function PrintPayment({ token, orderNo, name, total, savedLast5 }: { toke
     </div>
 
     {saved && <>
-      <label className="mt-4 grid gap-1 text-sm font-semibold" htmlFor="notice">已付款通知（請複製後貼到官方 LINE）</label>
+      <label className="mt-4 grid gap-1 text-sm font-semibold" htmlFor="notice">已付款通知</label>
       <textarea id="notice" className="input print-notice" readOnly value={notice} onFocus={e => e.target.select()} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-secondary" onClick={async () => setMsg(await copyText(notice) ? "已複製，請按「加入官方 LINE 通知我們」貼上送出。" : "請手動選取上方文字複製。")}>複製</button>
-        <a className="print-line" href={printLineUrl} target="_blank" rel="noopener noreferrer">加入官方 LINE 通知我們</a>
+        <a className="print-line" href={lineMessageUrl(notice)} target="_blank" rel="noopener noreferrer">傳送付款通知到官方 LINE</a>
+        <button type="button" className="btn-secondary" onClick={async () => setMsg(await copyText(notice) ? "已複製，可以貼到官方 LINE 對話。" : "請手動選取上方文字複製。")}>複製文字</button>
       </div>
-      <p className="print-hint">官方 LINE：{printLineId}。我們核對入帳後就會開始印製。</p>
+      <p className="print-hint">按下綠色按鈕會打開官方 LINE 對話，訊息已經幫你填好，只要按「傳送」。打不開的話，請按「複製文字」，再<a href={printLineUrl} target="_blank" rel="noopener noreferrer" className="underline">加入官方 LINE（{printLineId}）</a>貼上傳送。我們核對入帳後就會開始印製。</p>
     </>}
     <p role="status" className="print-hint">{msg}</p>
   </section>;

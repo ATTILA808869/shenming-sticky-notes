@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ChevronRight, Download } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { formatTwd, isPrintStatus, printStatuses, shippingLabels, type PrintStatus, type ShippingMethod } from "@/lib/print-shop";
+import { PrintCardGuide, PrintGuideLegend } from "@/components/PrintCardGuide";
+import { bleedLabels, guessBleed, isBleedMode, formatTwd, isPrintStatus, printStatuses, shippingLabels, type PrintStatus, type ShippingMethod } from "@/lib/print-shop";
 import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "../AdminHeader";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
@@ -30,7 +31,7 @@ export default async function PrintOrdersPage({ searchParams }: { searchParams: 
   const [orders, counts] = await Promise.all([
     prisma.printOrder.findMany({
       where: filter ? { status: filter } : {}, orderBy: { createdAt: "desc" }, take: 100,
-      include: { files: { select: { id: true, side: true, fileName: true, width: true, height: true }, orderBy: { side: "desc" } } }
+      include: { files: { select: { id: true, side: true, fileName: true, width: true, height: true, bleed: true }, orderBy: { side: "desc" } } }
     }).catch(() => null),
     prisma.printOrder.groupBy({ by: ["status"], _count: true }).catch(() => [])
   ]);
@@ -72,6 +73,7 @@ export default async function PrintOrdersPage({ searchParams }: { searchParams: 
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   <dt className="text-neutral-600">姓名</dt><dd>{o.name}</dd>
                   <dt className="text-neutral-600">電話</dt><dd><a href={"tel:" + o.phone} className="underline">{o.phone}</a></dd>
+                  {o.email && <><dt className="text-neutral-600">Email</dt><dd className="break-all"><a href={"mailto:" + o.email} className="underline">{o.email}</a></dd></>}
                   <dt className="text-neutral-600">取件</dt><dd>{shippingLabels[o.shippingMethod as ShippingMethod] ?? o.shippingMethod}{o.address ? "：" + o.address : ""}</dd>
                   <dt className="text-neutral-600">發票</dt><dd>{o.invoiceTitle || o.taxId ? `${o.invoiceTitle ?? ""} ${o.taxId ?? ""}` : "個人"}</dd>
                   <dt className="text-neutral-600">金額</dt><dd>印刷 {formatTwd(o.price)} ＋ 運費 {formatTwd(o.shippingFee)} ＝ <b>{formatTwd(o.total)}</b></dd>
@@ -79,13 +81,14 @@ export default async function PrintOrdersPage({ searchParams }: { searchParams: 
                   {o.note && <><dt className="text-neutral-600">備註</dt><dd className="whitespace-pre-line">{o.note}</dd></>}
                 </dl>
                 <div className="grid gap-3">
+                  <PrintGuideLegend />
                   <div className="flex flex-wrap gap-3">
                     {o.files.map(f => <figure key={f.id} className="grid gap-1">
                       <a href={`/admin/print-orders/file/${f.id}?view=1`} target="_blank" rel="noopener">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- admin-only original file */}
-                        <img src={`/admin/print-orders/file/${f.id}?view=1`} alt={`${o.orderNo} ${sideName[f.side]}`} loading="lazy" className="max-h-40 max-w-64 rounded border border-orange-100 bg-neutral-50 object-contain" />
+                        <PrintCardGuide src={`/admin/print-orders/file/${f.id}?view=1`} alt={`${o.orderNo} ${sideName[f.side]}`} width={f.width} height={f.height}
+                          bleed={isBleedMode(f.bleed) ? f.bleed : guessBleed(f.width, f.height)} className="w-64" />
                       </a>
-                      <figcaption className="text-xs text-neutral-600">{sideName[f.side]}・{f.width}×{f.height}</figcaption>
+                      <figcaption className="text-xs text-neutral-600">{sideName[f.side]}・{f.width}×{f.height}・{isBleedMode(f.bleed) ? bleedLabels[f.bleed] : "未選尺寸"}</figcaption>
                       <a href={`/admin/print-orders/file/${f.id}`} download className="btn-secondary w-fit"><Download size={15} aria-hidden="true" />下載{sideName[f.side]}</a>
                     </figure>)}
                   </div>

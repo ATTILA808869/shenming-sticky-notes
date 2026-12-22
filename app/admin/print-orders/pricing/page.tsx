@@ -14,7 +14,7 @@ const messages: Record<string, [string, boolean]> = {
   saved: ["已儲存，下單頁馬上套用新價格。", true],
   "bad-price": ["價格要填正整數（運費可以填 0），沒有儲存。", false],
   empty: ["至少要留一個品項，沒有儲存。", false],
-  "no-shipping": ["宅配和自取至少要開一種，沒有儲存。", false],
+  "no-shipping": ["宅配和 7-11 交貨便至少要開一種，沒有儲存。", false],
   error: ["沒有儲存成功，請再試一次。", false]
 };
 
