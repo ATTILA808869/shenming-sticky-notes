@@ -58,6 +58,8 @@ export const orderInput = z.object({
   shippingMethod: z.enum(["DELIVERY", "PICKUP"]),
   frontFileId: z.string().uuid(),
   backFileId: z.string().uuid().optional(),
+  frontBleed: z.enum(["INCLUDED", "TRIM"]).optional(),
+  backBleed: z.enum(["INCLUDED", "TRIM"]).optional(),
   name: text(60).min(1, "請填寫姓名"),
   phone: text(30).regex(/^[0-9+\-()# ]{8,30}$/, "請填寫正確的電話"),
   address: text(200).optional(),
@@ -101,7 +103,8 @@ export async function createPrintOrder(raw: unknown) {
           address: input.shippingMethod === "DELIVERY" ? input.address : null,
           invoiceTitle: input.invoiceTitle || null, taxId: input.taxId || null, note: input.note || null
         } }),
-        prisma.printFile.updateMany({ where: { id: { in: fileIds }, orderId: null }, data: { orderId: id } })
+        prisma.printFile.updateMany({ where: { id: input.frontFileId, orderId: null }, data: { orderId: id, bleed: input.frontBleed ?? null } }),
+        ...(input.sides === 2 ? [prisma.printFile.updateMany({ where: { id: input.backFileId!, orderId: null }, data: { orderId: id, bleed: input.backBleed ?? null } })] : [])
       ]);
       return { token, orderNo: no };
     } catch (e) {

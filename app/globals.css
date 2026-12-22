@@ -157,3 +157,14 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-line { display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:6px;background:#06c755;color:white;font-weight:800;font-size:14px; }
 .print-line:hover { background:#05a548; }
 .print-choice.is-off { opacity:.45;cursor:not-allowed; }
+.print-guide { position:relative;display:block;width:100%;max-width:420px;margin:0; }
+.print-guide img { display:block;width:100%;height:auto;object-fit:fill;border-radius:4px;background:#fafafa; }
+.print-guide svg { position:absolute;inset:0;width:100%;height:100%;pointer-events:none; }
+.print-legend { display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--brand-muted); }
+.print-legend span { display:inline-flex;align-items:center;gap:5px; }
+.print-legend i { display:inline-block;width:18px;height:10px; }
+.lg-cut { border-top:2px dashed #c0262d; }
+.lg-bleed { background:rgba(80,80,80,.35); }
+.lg-safe { border-top:2px dashed #1f5fbf; }
+.print-bleed { display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px; }
+.print-bleed label { display:inline-flex;align-items:center;gap:5px;cursor:pointer; }

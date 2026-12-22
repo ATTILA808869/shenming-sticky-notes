@@ -75,6 +75,7 @@ model PrintFile {
   bytes     Bytes
   width     Int
   height    Int
+  bleed     String?     @db.VarChar(10)
   createdAt DateTime    @default(now())
 
   @@index([orderId])

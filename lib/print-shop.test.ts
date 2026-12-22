@@ -52,3 +52,10 @@ test("saved pricing: edits, new items, disabled items and bad data", () => {
   assert.equal(parsePricing("not json"), defaultPricing);
   assert.equal(parsePricing(JSON.stringify({ materials: [] })), defaultPricing);
 });
+
+test("bleed guess from the image ratio", async () => {
+  const { guessBleed } = await import("./print-shop");
+  assert.equal(guessBleed(1087, 661), "INCLUDED"); // 92×56 at 300 dpi
+  assert.equal(guessBleed(1063, 638), "TRIM"); // 90×54 at 300 dpi
+  assert.equal(guessBleed(661, 1087), "INCLUDED");
+});

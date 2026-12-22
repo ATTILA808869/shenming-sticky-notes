@@ -152,3 +152,15 @@ export function paymentNotice(o: { orderNo: string; name: string; total: number;
 /** 名片下單用的官方 LINE（@509nbhbb）。 */
 export const printLineUrl = "https://lin.ee/V0ooiaY";
 export const printLineId = "@509nbhbb";
+
+/** 圖檔是否已含出血：INCLUDED＝92×56 mm（四邊各 1 mm 出血），TRIM＝只有成品 90×54 mm。 */
+export type BleedMode = "INCLUDED" | "TRIM";
+export const isBleedMode = (v: unknown): v is BleedMode => v === "INCLUDED" || v === "TRIM";
+export const card = { trimW: 90, trimH: 54, bleed: 1, safe: 3 };
+/** 依長寬比猜：比較接近 92:56 就當作已含出血。 */
+export function guessBleed(width: number, height: number): BleedMode {
+  const r = Math.max(width, height) / Math.min(width, height);
+  const withBleed = (card.trimW + 2 * card.bleed) / (card.trimH + 2 * card.bleed);
+  return Math.abs(r - withBleed) <= Math.abs(r - card.trimW / card.trimH) ? "INCLUDED" : "TRIM";
+}
+export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "已含出血（92×56 mm）", TRIM: "只有成品尺寸（90×54 mm）" };
