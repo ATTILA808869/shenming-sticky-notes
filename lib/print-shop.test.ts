@@ -59,3 +59,8 @@ test("bleed guess from the image ratio", async () => {
   assert.equal(guessBleed(1063, 638), "TRIM"); // 90×54 at 300 dpi
   assert.equal(guessBleed(661, 1087), "INCLUDED");
 });
+
+test("LINE link opens the official chat with the notice typed in", async () => {
+  const { lineMessageUrl } = await import("./print-shop");
+  assert.equal(lineMessageUrl("已付款 A&B"), "https://line.me/R/oaMessage/%40509nbhbb/?" + encodeURIComponent("已付款 A&B"));
+});

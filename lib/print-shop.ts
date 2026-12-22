@@ -164,3 +164,6 @@ export function guessBleed(width: number, height: number): BleedMode {
   return Math.abs(r - withBleed) <= Math.abs(r - card.trimW / card.trimH) ? "INCLUDED" : "TRIM";
 }
 export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "已含出血（92×56 mm）", TRIM: "只有成品尺寸（90×54 mm）" };
+
+/** Opens a chat with the official account with the text already typed in; the customer only taps send. */
+export const lineMessageUrl = (text: string) => `https://line.me/R/oaMessage/${encodeURIComponent(printLineId)}/?${encodeURIComponent(text)}`;
