@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Download } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { formatTwd, isPrintStatus, printStatuses, shippingOptions, type PrintStatus, type ShippingMethod } from "@/lib/print-shop";
+import { formatTwd, isPrintStatus, printStatuses, shippingLabels, type PrintStatus, type ShippingMethod } from "@/lib/print-shop";
 import { requireSiteAdmin } from "@/lib/site-admin";
 import { AdminHeader } from "../AdminHeader";
 import { ConfirmDeleteButton } from "../ConfirmDeleteButton";
@@ -40,6 +40,10 @@ export default async function PrintOrdersPage({ searchParams }: { searchParams: 
   return (
     <main className="container grid gap-6 py-8">
       <AdminHeader section="print-orders" />
+      <nav className="flex flex-wrap gap-2" aria-label="名片訂單">
+        <Link href="/admin/print-orders" className="btn-primary" aria-current="page">訂單</Link>
+        <Link href="/admin/print-orders/pricing" className="btn-secondary">價格與品項</Link>
+      </nav>
       <section className="grid gap-3">
         <h2 className="text-2xl font-black">名片訂單</h2>
         <p className="text-sm text-neutral-600">客人在 <Link href="/print" className="underline">/print</Link> 下單。點開訂單可以下載客人上傳的原始圖檔（正反面），核對後五碼後把狀態改成「已確認收款」。</p>
@@ -68,7 +72,7 @@ export default async function PrintOrdersPage({ searchParams }: { searchParams: 
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   <dt className="text-neutral-600">姓名</dt><dd>{o.name}</dd>
                   <dt className="text-neutral-600">電話</dt><dd><a href={"tel:" + o.phone} className="underline">{o.phone}</a></dd>
-                  <dt className="text-neutral-600">取件</dt><dd>{shippingOptions[o.shippingMethod as ShippingMethod]?.label ?? o.shippingMethod}{o.address ? "：" + o.address : ""}</dd>
+                  <dt className="text-neutral-600">取件</dt><dd>{shippingLabels[o.shippingMethod as ShippingMethod] ?? o.shippingMethod}{o.address ? "：" + o.address : ""}</dd>
                   <dt className="text-neutral-600">發票</dt><dd>{o.invoiceTitle || o.taxId ? `${o.invoiceTitle ?? ""} ${o.taxId ?? ""}` : "個人"}</dd>
                   <dt className="text-neutral-600">金額</dt><dd>印刷 {formatTwd(o.price)} ＋ 運費 {formatTwd(o.shippingFee)} ＝ <b>{formatTwd(o.total)}</b></dd>
                   <dt className="text-neutral-600">後五碼</dt><dd>{o.last5 ? <><b className="tabular-nums">{o.last5}</b>{o.reportedAt && <span className="text-neutral-600">（{time.format(o.reportedAt)} 回報）</span>}</> : "尚未回報"}</dd>

@@ -4,35 +4,83 @@ export type PrintSides = 1 | 2;
 export type PrintQty = 200 | 300 | 500;
 export type ShippingMethod = "DELIVERY" | "PICKUP";
 
+/** 一個品項。價格依單面／雙面、200／300／500 張；null 代表不提供這個組合。 */
 export interface PrintMaterial {
   code: string;
   name: string;
   note?: string;
-  /** 價格：[單面, 雙面]，依 200／300／500 張 */
-  prices: Record<PrintSides, Record<PrintQty, number>>;
+  enabled: boolean;
+  prices: Record<PrintSides, Record<PrintQty, number | null>>;
+}
+export interface PrintPricing {
+  materials: PrintMaterial[];
+  shipping: Record<ShippingMethod, { label: string; fee: number; enabled: boolean }>;
 }
 
 export const printQuantities: PrintQty[] = [200, 300, 500];
+export const printSides: PrintSides[] = [1, 2];
+export const shippingMethods: ShippingMethod[] = ["DELIVERY", "PICKUP"];
+export const shippingLabels: Record<ShippingMethod, string> = { DELIVERY: "宅配", PICKUP: "自取" };
 
 const p = (s200: number, s300: number, s500: number, d200: number, d300: number, d500: number) =>
   ({ 1: { 200: s200, 300: s300, 500: s500 }, 2: { 200: d200, 300: d300, 500: d500 } }) as PrintMaterial["prices"];
 
-/** 價格取自溱鋐交接包的名片價目表（contract/cards.json）。 */
-export const printMaterials: PrintMaterial[] = [
-  { code: "BC02", name: "雙面霧卡", note: "最常用", prices: p(290, 360, 480, 330, 420, 560) },
-  { code: "BC01", name: "一級卡", note: "最便宜", prices: p(250, 290, 360, 280, 330, 420) },
-  { code: "BC03", name: "水彩紙", prices: p(380, 480, 660, 440, 570, 790) },
-  { code: "BC04", name: "來妮子", prices: p(270, 330, 440, 310, 390, 520) },
-  { code: "BC05", name: "象牙卡", prices: p(270, 330, 440, 310, 390, 520) },
-  { code: "BC06", name: "超級合成卡", note: "完全防水、濕不破", prices: p(320, 390, 530, 370, 460, 640) },
-  { code: "BC07", name: "頂級象牙卡", note: "有厚度", prices: p(360, 460, 640, 420, 550, 780) },
-  { code: "BC08", name: "星幻紙", note: "閃亮亮", prices: p(490, 640, 920, 560, 740, 1060) }
-];
-
-export const shippingOptions: Record<ShippingMethod, { label: string; fee: number }> = {
-  DELIVERY: { label: "宅配", fee: 100 },
-  PICKUP: { label: "自取", fee: 0 }
+/** 後台還沒設定時用的價格，取自溱鋐交接包的名片價目表。後台存過一次後就以後台為準。 */
+export const defaultPricing: PrintPricing = {
+  materials: [
+    { code: "BC02", name: "雙面霧卡", note: "最常用", enabled: true, prices: p(290, 360, 480, 330, 420, 560) },
+    { code: "BC01", name: "一級卡", note: "最便宜", enabled: true, prices: p(250, 290, 360, 280, 330, 420) },
+    { code: "BC03", name: "水彩紙", enabled: true, prices: p(380, 480, 660, 440, 570, 790) },
+    { code: "BC04", name: "來妮子", enabled: true, prices: p(270, 330, 440, 310, 390, 520) },
+    { code: "BC05", name: "象牙卡", enabled: true, prices: p(270, 330, 440, 310, 390, 520) },
+    { code: "BC06", name: "超級合成卡", note: "完全防水、濕不破", enabled: true, prices: p(320, 390, 530, 370, 460, 640) },
+    { code: "BC07", name: "頂級象牙卡", note: "有厚度", enabled: true, prices: p(360, 460, 640, 420, 550, 780) },
+    { code: "BC08", name: "星幻紙", note: "閃亮亮", enabled: true, prices: p(490, 640, 920, 560, 740, 1060) }
+  ],
+  shipping: {
+    DELIVERY: { label: "宅配", fee: 100, enabled: true },
+    PICKUP: { label: "自取", fee: 0, enabled: true }
+  }
 };
+
+export const printPricingKey = "print:pricing";
+const maxPrice = 1_000_000;
+const okPrice = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= maxPrice;
+const okFee = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= maxPrice;
+const str = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
+
+/** Reads saved pricing; anything malformed falls back to the defaults so the order page never breaks. */
+export function parsePricing(json: string | null | undefined): PrintPricing {
+  if (!json) return defaultPricing;
+  try {
+    const raw = JSON.parse(json) as Partial<PrintPricing>;
+    const materials = (Array.isArray(raw.materials) ? raw.materials : []).flatMap((m): PrintMaterial[] => {
+      const code = str(m?.code, 10), name = str(m?.name, 40);
+      if (!/^[A-Za-z0-9]{2,10}$/.test(code) || !name) return [];
+      const prices = { 1: {}, 2: {} } as PrintMaterial["prices"];
+      for (const s of printSides) for (const q of printQuantities) {
+        const v = m?.prices?.[s]?.[q];
+        prices[s][q] = okPrice(v) ? v : null;
+      }
+      return [{ code, name, note: str(m?.note, 40) || undefined, enabled: m?.enabled !== false, prices }];
+    });
+    if (!materials.length || new Set(materials.map(m => m.code)).size !== materials.length) return defaultPricing;
+    const shipping = {} as PrintPricing["shipping"];
+    for (const k of shippingMethods) {
+      const v = raw.shipping?.[k];
+      shipping[k] = { label: defaultPricing.shipping[k].label, fee: okFee(v?.fee) ? v.fee : defaultPricing.shipping[k].fee, enabled: v?.enabled !== false };
+    }
+    if (!shippingMethods.some(k => shipping[k].enabled)) shipping.DELIVERY.enabled = true;
+    return { materials, shipping };
+  } catch {
+    return defaultPricing;
+  }
+}
+
+/** What customers can pick: enabled items that have at least one price. */
+export const activeMaterials = (pricing: PrintPricing) =>
+  pricing.materials.filter(m => m.enabled && printSides.some(s => printQuantities.some(q => m.prices[s][q])));
+export const activeShipping = (pricing: PrintPricing) => shippingMethods.filter(k => pricing.shipping[k].enabled);
 
 export const bankInfo = {
   bank: "國泰世華",
@@ -60,14 +108,13 @@ export const printStatuses = {
 export type PrintStatus = keyof typeof printStatuses;
 export const isPrintStatus = (v: unknown): v is PrintStatus => typeof v === "string" && Object.hasOwn(printStatuses, v);
 
-export const findMaterial = (code: string) => printMaterials.find(m => m.code === code);
-
-export function printPrice(code: string, sides: number, qty: number, shipping: string) {
-  const m = findMaterial(code);
-  if (!m || (sides !== 1 && sides !== 2) || !printQuantities.includes(qty as PrintQty) || !Object.hasOwn(shippingOptions, shipping)) return null;
+export function printPrice(pricing: PrintPricing, code: string, sides: number, qty: number, shipping: string) {
+  const m = activeMaterials(pricing).find(x => x.code === code);
+  if (!m || (sides !== 1 && sides !== 2) || !printQuantities.includes(qty as PrintQty) || !shippingMethods.includes(shipping as ShippingMethod)) return null;
+  const ship = pricing.shipping[shipping as ShippingMethod];
   const price = m.prices[sides as PrintSides][qty as PrintQty];
-  const shippingFee = shippingOptions[shipping as ShippingMethod].fee;
-  return { material: m, price, shippingFee, total: price + shippingFee };
+  if (!price || !ship.enabled) return null;
+  return { material: m, price, shippingFee: ship.fee, total: price + ship.fee };
 }
 
 export type ImageCheck = { ok: true; warning?: string } | { ok: false; error: string };

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PageIntro } from "@/components/BrandContent";
 import { PrintPayment } from "@/components/PrintPayment";
 import { getOrderByToken } from "@/lib/print-orders";
-import { formatTwd, printStatuses, isPrintStatus, shippingOptions, type ShippingMethod } from "@/lib/print-shop";
+import { formatTwd, printStatuses, isPrintStatus, shippingLabels, type ShippingMethod } from "@/lib/print-shop";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "名片訂單付款", robots: { index: false, follow: false } };
@@ -13,7 +13,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ tok
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) notFound();
   const order = await getOrderByToken(token);
   if (!order) notFound();
-  const shipping = shippingOptions[order.shippingMethod as ShippingMethod]?.label ?? order.shippingMethod;
+  const shipping = shippingLabels[order.shippingMethod as ShippingMethod] ?? order.shippingMethod;
   return <main className="container brand-page">
     <PageIntro title="訂單已建立" subtitle="請依下方資訊轉帳。這個網址請留著，之後可以回來查看。" parent={{ label: "名片印刷", href: "/print" }} />
     <section className="print-step">

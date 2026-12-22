@@ -156,3 +156,4 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-notice { min-height:150px;margin-bottom:8px;font-size:14px;line-height:1.6; }
 .print-line { display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:6px;background:#06c755;color:white;font-weight:800;font-size:14px; }
 .print-line:hover { background:#05a548; }
+.print-choice.is-off { opacity:.45;cursor:not-allowed; }
