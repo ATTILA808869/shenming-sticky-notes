@@ -2,10 +2,16 @@ import { randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkCardImage, isLast5, maxPrintFileBytes, printPrice } from "@/lib/print-shop";
+import { checkCardImage, isLast5, maxPrintFileBytes, parsePricing, printPrice, printPricingKey } from "@/lib/print-shop";
 
 /** Uploads that never became part of an order are dropped after this long. */
 const orphanMs = 24 * 60 * 60 * 1000;
+
+/** Prices and items as set in the admin; the built-in table until the admin saves one. */
+export async function getPrintPricing() {
+  const row = await prisma.siteContent.findUnique({ where: { key: printPricingKey }, select: { body: true } });
+  return parsePricing(row?.body);
+}
 
 export class PrintOrderError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
@@ -70,7 +76,7 @@ export async function createPrintOrder(raw: unknown) {
   const parsed = orderInput.safeParse(raw);
   if (!parsed.success) throw new PrintOrderError(parsed.error.issues[0]?.message ?? "訂單資料不完整。");
   const input = parsed.data;
-  const price = printPrice(input.materialCode, input.sides, input.quantity, input.shippingMethod);
+  const price = printPrice(await getPrintPricing(), input.materialCode, input.sides, input.quantity, input.shippingMethod);
   if (!price) throw new PrintOrderError("請重新選擇材質、面數與數量。");
   if (input.shippingMethod === "DELIVERY" && !input.address) throw new PrintOrderError("宅配請填寫收件地址。");
   if (input.sides === 2 && !input.backFileId) throw new PrintOrderError("雙面印刷請上傳背面圖檔。");

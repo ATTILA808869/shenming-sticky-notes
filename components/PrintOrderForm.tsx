@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { checkCardImage, formatTwd, printMaterials, printPrice, printQuantities, shippingOptions, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
+import { activeMaterials, activeShipping, checkCardImage, formatTwd, printPrice, printQuantities, printSides, shippingLabels, type PrintPricing, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
 
 type Side = "FRONT" | "BACK";
 type Upload = { state: "idle" } | { state: "busy"; preview: string } | { state: "done"; id: string; preview: string; name: string; warning?: string } | { state: "error"; error: string; preview?: string };
@@ -18,23 +18,40 @@ function readSize(url: string) {
   });
 }
 
-function Choice({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: React.ReactNode }) {
-  return <label className={"print-choice" + (checked ? " is-on" : "")}>
-    <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />{children}
+function Choice({ name, checked, onChange, disabled, children }: { name: string; checked: boolean; onChange: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return <label className={"print-choice" + (checked ? " is-on" : "") + (disabled ? " is-off" : "")}>
+    <input type="radio" name={name} checked={checked} onChange={onChange} disabled={disabled} className="sr-only" />{children}
   </label>;
 }
 
-export function PrintOrderForm() {
+const lowest = (m: PrintPricing["materials"][number]) => Math.min(...printSides.flatMap(s => printQuantities.map(q => m.prices[s][q] ?? Infinity)));
+
+export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
   const router = useRouter();
-  const [material, setMaterial] = useState(printMaterials[0].code);
-  const [sides, setSides] = useState<PrintSides>(2);
-  const [qty, setQty] = useState<PrintQty>(200);
-  const [shipping, setShipping] = useState<ShippingMethod>("DELIVERY");
+  const materials = activeMaterials(pricing);
+  const ships = activeShipping(pricing);
+  const [choice, setChoice] = useState<{ material: string; sides: PrintSides; qty: PrintQty }>(() => {
+    const m = materials[0];
+    const sides = printSides.slice().reverse().find(s => printQuantities.some(q => m?.prices[s][q])) ?? 2;
+    return { material: m?.code ?? "", sides, qty: printQuantities.find(q => m?.prices[sides][q]) ?? 200 };
+  });
+  const { material, sides, qty } = choice;
+  const [shipping, setShipping] = useState<ShippingMethod>(ships[0] ?? "DELIVERY");
+  const current = materials.find(m => m.code === material);
+  /** Keeps a valid combination when the customer changes one part of it. */
+  function pick(next: Partial<typeof choice>) {
+    const c = { ...choice, ...next };
+    const m = materials.find(x => x.code === c.material);
+    if (!m) return;
+    if (!printQuantities.some(q => m.prices[c.sides][q])) c.sides = printSides.find(s => printQuantities.some(q => m.prices[s][q])) ?? c.sides;
+    if (!m.prices[c.sides][c.qty]) c.qty = printQuantities.find(q => m.prices[c.sides][q]) ?? c.qty;
+    setChoice(c);
+  }
   const [files, setFiles] = useState<Record<Side, Upload>>({ FRONT: { state: "idle" }, BACK: { state: "idle" } });
   const [form, setForm] = useState({ name: "", phone: "", address: "", invoiceTitle: "", taxId: "", note: "" });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const price = printPrice(material, sides, qty, shipping)!;
+  const price = printPrice(pricing, material, sides, qty, shipping);
   const need: Side[] = sides === 2 ? ["FRONT", "BACK"] : ["FRONT"];
   const ready = need.every(s => files[s].state === "done");
   const busy = need.some(s => files[s].state === "busy");
@@ -68,6 +85,7 @@ export function PrintOrderForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!price) return setError("請重新選擇材質、面數與數量。");
     if (!ready) return setError(sides === 2 ? "請先上傳正面和背面圖檔。" : "請先上傳正面圖檔。");
     setSending(true);
     const id = (s: Side) => { const f = files[s]; return f.state === "done" ? f.id : undefined; };
@@ -95,19 +113,21 @@ export function PrintOrderForm() {
     <section className="print-step">
       <h2><span>1</span>選材質</h2>
       <div className="print-choices">
-        {printMaterials.map(m => <Choice key={m.code} name="material" checked={material === m.code} onChange={() => setMaterial(m.code)}>
-          <b>{m.name}</b>{m.note && <small>{m.note}</small>}<small>{formatTwd(m.prices[sides][200])} 起</small>
+        {materials.map(m => <Choice key={m.code} name="material" checked={material === m.code} onChange={() => pick({ material: m.code })}>
+          <b>{m.name}</b>{m.note && <small>{m.note}</small>}<small>{formatTwd(lowest(m))} 起</small>
         </Choice>)}
       </div>
       <h3>印刷面</h3>
       <div className="print-choices print-choices-row">
-        <Choice name="sides" checked={sides === 1} onChange={() => setSides(1)}><b>單面</b><small>只印正面</small></Choice>
-        <Choice name="sides" checked={sides === 2} onChange={() => setSides(2)}><b>雙面</b><small>正反面都印</small></Choice>
+        {printSides.map(s => <Choice key={s} name="sides" checked={sides === s} onChange={() => pick({ sides: s })}
+          disabled={!printQuantities.some(q => current?.prices[s][q])}>
+          <b>{s === 2 ? "雙面" : "單面"}</b><small>{s === 2 ? "正反面都印" : "只印正面"}</small>
+        </Choice>)}
       </div>
       <h3>數量</h3>
       <div className="print-choices print-choices-row">
-        {printQuantities.map(q => <Choice key={q} name="qty" checked={qty === q} onChange={() => setQty(q)}>
-          <b>{q} 張</b><small>{formatTwd(printPrice(material, sides, q, shipping)!.price)}</small>
+        {printQuantities.map(q => <Choice key={q} name="qty" checked={qty === q} onChange={() => pick({ qty: q })} disabled={!current?.prices[sides][q]}>
+          <b>{q} 張</b><small>{current?.prices[sides][q] ? formatTwd(current.prices[sides][q]!) : "不提供"}</small>
         </Choice>)}
       </div>
     </section>
@@ -135,8 +155,8 @@ export function PrintOrderForm() {
     <section className="print-step">
       <h2><span>3</span>收件資料</h2>
       <div className="print-choices print-choices-row">
-        {(Object.keys(shippingOptions) as ShippingMethod[]).map(k => <Choice key={k} name="shipping" checked={shipping === k} onChange={() => setShipping(k)}>
-          <b>{shippingOptions[k].label}</b><small>{shippingOptions[k].fee ? "運費 " + formatTwd(shippingOptions[k].fee) : "免運費"}</small>
+        {ships.map(k => <Choice key={k} name="shipping" checked={shipping === k} onChange={() => setShipping(k)}>
+          <b>{shippingLabels[k]}</b><small>{pricing.shipping[k].fee ? "運費 " + formatTwd(pricing.shipping[k].fee) : "免運費"}</small>
         </Choice>)}
       </div>
       <div className="print-fields">
@@ -153,13 +173,13 @@ export function PrintOrderForm() {
 
     <section className="print-summary" aria-live="polite">
       <dl>
-        <dt>規格</dt><dd>{price.material.name}・{sides === 2 ? "雙面" : "單面"}・{qty} 張</dd>
-        <dt>印刷費</dt><dd>{formatTwd(price.price)}</dd>
-        <dt>運費</dt><dd>{formatTwd(price.shippingFee)}</dd>
-        <dt>總額</dt><dd className="print-total">{formatTwd(price.total)}</dd>
+        <dt>規格</dt><dd>{current?.name ?? "—"}・{sides === 2 ? "雙面" : "單面"}・{qty} 張</dd>
+        <dt>印刷費</dt><dd>{price ? formatTwd(price.price) : "—"}</dd>
+        <dt>運費</dt><dd>{price ? formatTwd(price.shippingFee) : "—"}</dd>
+        <dt>總額</dt><dd className="print-total">{price ? formatTwd(price.total) : "—"}</dd>
       </dl>
       {error && <p className="print-error" role="alert">{error}</p>}
-      <button className="btn-primary print-submit" disabled={sending || busy}>{sending ? "送出中…" : "送出訂單"}</button>
+      <button className="btn-primary print-submit" disabled={sending || busy || !price}>{sending ? "送出中…" : "送出訂單"}</button>
       <p className="print-hint">送出後會顯示匯款資訊。我們確認收款後才開始印製。</p>
     </section>
   </form>;
