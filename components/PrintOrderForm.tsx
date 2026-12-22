@@ -7,7 +7,7 @@ import { PrintHelp, PrintSizeHelp } from "@/components/PrintHelp";
 import { activeMaterials, activeShipping, bleedLabels, checkCardImage, guessBleed, type BleedMode, formatTwd, printPrice, printQuantities, printSides, shippingLabels, type PrintPricing, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
 
 type Side = "FRONT" | "BACK";
-type Upload = { state: "idle" } | { state: "busy"; preview: string } | { state: "done"; id: string; preview: string; name: string; warning?: string; width: number; height: number; bleed: BleedMode } | { state: "error"; error: string; preview?: string };
+type Upload = { state: "idle" } | { state: "busy"; preview: string } | { state: "done"; id: string; preview: string; name: string; warning?: string; width: number; height: number; bleed: BleedMode; crop: boolean } | { state: "error"; error: string; preview?: string };
 
 const sideName: Record<Side, string> = { FRONT: "正面", BACK: "背面" };
 
@@ -80,7 +80,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
       const res = await fetch("/api/print/upload", { method: "POST", body });
       const data = await res.json().catch(() => ({ error: "上傳失敗，請再試一次。" }));
       if (!res.ok) return set({ state: "error", error: data.error, preview });
-      set({ state: "done", id: data.id, preview, name: file.name, warning: data.warning, ...size, bleed: guessBleed(size.width, size.height) });
+      set({ state: "done", id: data.id, preview, name: file.name, warning: data.warning, ...size, crop: Boolean(data.cropped), bleed: data.cropped ? "INCLUDED" : guessBleed(size.width, size.height) });
     } catch {
       set({ state: "error", error: "網路中斷，請再上傳一次。", preview });
     }
@@ -155,19 +155,19 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
               <input type="file" accept="image/png,image/jpeg" onChange={e => upload(side, e.target.files?.[0])} aria-describedby={`msg-${side}`} />
             </label>
             {f.state === "done" ? <>
-              <PrintCardGuide src={f.preview} alt={sideName[side] + "預覽"} width={f.width} height={f.height} bleed={f.bleed} check />
-              <div className="print-bleed" role="radiogroup" aria-label={sideName[side] + "圖檔尺寸"}>
+              <PrintCardGuide src={f.preview} alt={sideName[side] + "預覽"} width={f.width} height={f.height} bleed={f.bleed} crop={f.crop} check />
+              {!f.crop && <><div className="print-bleed" role="radiogroup" aria-label={sideName[side] + "圖檔尺寸"}>
                 {(["INCLUDED", "TRIM"] as BleedMode[]).map(m => <label key={m}>
                   <input type="radio" name={"bleed-" + side} checked={f.bleed === m} onChange={() => setFiles(x => ({ ...x, [side]: { ...f, bleed: m } }))} />{bleedLabels[m]}
                 </label>)}
               </div>
               <p className="print-bleed-note">系統已依圖片比例自動判斷，通常不用改。</p>
-              {f.bleed === "TRIM" && <p className="print-warn">圖剛好是名片大小時，裁切可能有一點點誤差，邊緣可能露出細細的白邊。背景是滿版顏色的話，建議做成 92×56 mm（四邊各多留 1 mm 背景）。</p>}
+              {f.bleed === "TRIM" && <p className="print-warn">圖剛好是名片大小時，裁切可能有一點點誤差，邊緣可能露出細細的白邊。背景是滿版顏色的話，建議做成 92×56 mm（四邊各多留 1 mm 背景）。</p>}</>}
             </> : "preview" in f && f.preview ? <>
               {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
               <img src={f.preview} alt={sideName[side] + "預覽"} className="print-preview" />
             </> : null}
-            <p id={`msg-${side}`} role="status" className={f.state === "error" ? "print-error" : f.state === "done" && f.warning ? "print-warn" : "print-ok"}>
+            <p id={`msg-${side}`} role="status" className={f.state === "error" ? "print-error" : f.state === "done" && f.crop ? "print-fit print-fit-edge" : f.state === "done" && f.warning ? "print-warn" : "print-ok"}>
               {f.state === "busy" ? "上傳中…" : f.state === "error" ? f.error : f.state === "done" ? (f.warning ?? "上傳完成") : ""}
             </p>
           </div>;

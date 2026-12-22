@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkCardImage, defaultPricing, isLast5, parsePricing, printPrice } from "./print-shop";
+import { cardCrop, checkCardImage, defaultPricing, isLast5, parsePricing, printPrice } from "./print-shop";
 
 const P = defaultPricing;
 
@@ -55,3 +55,11 @@ test("bleed guess from the image ratio", async () => {
   assert.equal(guessBleed(661, 1087), "INCLUDED");
 });
 
+
+test("off-ratio cards are cut to the card, centred", () => {
+  const c = checkCardImage(1063, 709);
+  assert.equal(c.ok && c.crop, true);
+  assert.deepEqual(cardCrop(1063, 709), { left: 0, top: 31, width: 1063, height: 647 });
+  assert.deepEqual(cardCrop(1000, 400), { left: 171, top: 0, width: 657, height: 400 });
+  assert.equal(checkCardImage(1087, 661).ok && "crop" in checkCardImage(1087, 661), false);
+});

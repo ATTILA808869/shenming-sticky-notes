@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { checkCardImage, formatTwd, isLast5, shippingLabels, maxPrintFileBytes, parsePricing, printPrice, printPricingKey } from "@/lib/print-shop";
+import { cardCrop, checkCardImage, formatTwd, isLast5, shippingLabels, maxPrintFileBytes, parsePricing, printPrice, printPricingKey } from "@/lib/print-shop";
 
 /** Uploads that never became part of an order are dropped after this long. */
 const orphanMs = 24 * 60 * 60 * 1000;
@@ -31,7 +31,7 @@ const sniff = (b: Buffer) =>
 
 const cleanName = (name: string) => name.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, "_").slice(-120) || "image";
 
-/** Keeps the customer's original file byte for byte; only reads its size. */
+/** Keeps the customer's file byte for byte when it is card-shaped; a file a little off is cut to the card centred, as the preview shows. */
 export async function storePrintFile(file: File, side: string) {
   if (side !== "FRONT" && side !== "BACK") throw new PrintOrderError("請指定正面或背面。");
   if (file.size > maxPrintFileBytes) throw new PrintOrderError("圖檔超過 4 MB，請壓縮後再上傳。");
@@ -41,13 +41,20 @@ export async function storePrintFile(file: File, side: string) {
   const meta = await sharp(bytes).metadata().catch(() => null);
   if (!meta?.width || !meta.height) throw new PrintOrderError("讀不到這張圖片，請換一張 PNG 或 JPG。");
   // EXIF orientation 5–8 means the picture is shown rotated by 90°.
-  const [width, height] = (meta.orientation ?? 1) >= 5 ? [meta.height, meta.width] : [meta.width, meta.height];
+  let [width, height] = (meta.orientation ?? 1) >= 5 ? [meta.height, meta.width] : [meta.width, meta.height];
   const check = checkCardImage(width, height);
   if (!check.ok) throw new PrintOrderError(check.error);
+  let stored = bytes;
+  if (check.crop) {
+    const c = cardCrop(width, height);
+    const img = sharp(bytes).rotate().extract(c);
+    stored = await (mime === "image/png" ? img.png() : img.jpeg({ quality: 95 })).toBuffer();
+    [width, height] = [c.width, c.height];
+  }
   await prisma.printFile.deleteMany({ where: { orderId: null, createdAt: { lt: new Date(Date.now() - orphanMs) } } }).catch(() => undefined);
   const id = randomUUID();
-  await prisma.printFile.create({ data: { id, side, fileName: cleanName(file.name), mime, bytes, width, height } });
-  return { id, width, height, warning: check.ok ? check.warning : undefined };
+  await prisma.printFile.create({ data: { id, side, fileName: cleanName(file.name), mime, bytes: stored, width, height } });
+  return { id, width, height, cropped: Boolean(check.crop), warning: check.warning };
 }
 
 const text = (max: number) => z.string().trim().max(max);
