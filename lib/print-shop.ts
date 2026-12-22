@@ -117,14 +117,32 @@ export function printPrice(pricing: PrintPricing, code: string, sides: number, q
   return { material: m, price, shippingFee: ship.fee, total: price + ship.fee };
 }
 
-export type ImageCheck = { ok: true; warning?: string } | { ok: false; error: string };
+export type ImageCheck = { ok: true; warning?: string; crop?: true } | { ok: false; error: string };
+
+/** 比例不對但還差不多的圖，會置中裁成 92×56（或 56×92）再印；差太多就請客人重做。 */
+export const cropRatio = { min: 1.25, max: 2.2 };
+
+/** 置中、填滿：把圖裁成名片含留邊的比例，回傳要留下的範圍（像素）。 */
+export function cardCrop(width: number, height: number) {
+  const target = height > width ? 56 / 92 : 92 / 56;
+  if (width / height > target) {
+    const w = Math.round(height * target);
+    return { left: Math.floor((width - w) / 2), top: 0, width: w, height };
+  }
+  const h = Math.round(width / target);
+  return { left: 0, top: Math.floor((height - h) / 2), width, height: h };
+}
 
 /** 檢查圖片是不是名片比例、解析度夠不夠。 */
 export function checkCardImage(width: number, height: number): ImageCheck {
   if (!(width > 0 && height > 0)) return { ok: false, error: "讀不到圖片尺寸，請換一張圖。" };
   const ratio = Math.max(width, height) / Math.min(width, height);
+  if (ratio < cropRatio.min || ratio > cropRatio.max) {
+    return { ok: false, error: `圖片比例差太多，不像名片（目前 ${width}×${height}）。請改成 92×56 mm 或 90×54 mm 的比例（直式、橫式都可以），可以參考上面「圖片尺寸不對怎麼辦」。` };
+  }
   if (ratio < cardRatio.min || ratio > cardRatio.max) {
-    return { ok: false, error: `圖片比例不像名片（目前 ${width}×${height}）。請用 92×56 mm（含出血）或 90×54 mm 的比例。` };
+    const c = cardCrop(width, height);
+    return { ok: true, crop: true, warning: `你的圖比例不對（目前 ${width}×${height}），印刷時會置中裁成名片比例，灰色的部分會被切掉。請確認文字都還在藍框裡面${Math.min(c.width, c.height) < lowResShortSide ? "，而且圖片偏小，印出來可能會模糊" : ""}。` };
   }
   if (Math.min(width, height) < lowResShortSide) {
     return { ok: true, warning: `圖片只有 ${width}×${height} 像素，印出來可能會模糊，建議用 1087×661 以上。` };
@@ -152,5 +170,5 @@ export function guessBleed(width: number, height: number): BleedMode {
   const withBleed = (card.trimW + 2 * card.bleed) / (card.trimH + 2 * card.bleed);
   return Math.abs(r - withBleed) <= Math.abs(r - card.trimW / card.trimH) ? "INCLUDED" : "TRIM";
 }
-export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "已含出血（92×56 mm）", TRIM: "只有成品尺寸（90×54 mm）" };
+export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "我的圖有多留邊（92×56 mm）", TRIM: "我的圖剛好是名片大小（90×54 mm）" };
 

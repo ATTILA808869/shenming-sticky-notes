@@ -46,11 +46,11 @@ export function PrintSizeHelp() {
     <table className="print-help-table">
       <thead><tr><th></th><th>橫式</th><th>直式</th></tr></thead>
       <tbody>
-        <tr><td>含出血（建議）</td><td>92×56 mm<br /><small>1087×661 像素</small></td><td>56×92 mm<br /><small>661×1087 像素</small></td></tr>
-        <tr><td>不含出血</td><td>90×54 mm<br /><small>1063×638 像素</small></td><td>54×90 mm<br /><small>638×1063 像素</small></td></tr>
+        <tr><td>有多留邊（建議）</td><td>92×56 mm<br /><small>1087×661 像素</small></td><td>56×92 mm<br /><small>661×1087 像素</small></td></tr>
+        <tr><td>剛好名片大小</td><td>90×54 mm<br /><small>1063×638 像素</small></td><td>54×90 mm<br /><small>638×1063 像素</small></td></tr>
       </tbody>
     </table>
-    <p>「出血」就是四邊各多 1 mm 的背景，裁切時會被切掉，用來避免邊緣露出白邊。文字、Logo、QR code 都要離邊緣 3 mm 以上，才不會被切到。上傳後，預覽圖上的藍色虛線框就是安全範圍。</p>
+    <p>只要記得一件事：<b>文字、Logo、QR code 都要放在藍框裡面</b>。上傳後預覽圖上會畫出紅線和藍框，紅線是裁切的位置，紅線外面會被切掉；藍框裡面的東西一定不會被切到。</p><p>「多留邊」的意思是背景顏色往外多畫 1 mm，裁切時切掉的是這一圈背景，名片邊緣就不會露出白邊。</p>
 
     <h4>方法一：請 AI 幫你重新調整（用 AI 做的圖最推薦）</h4>
     <p>把原本的名片圖片傳給 ChatGPT、Gemini 等 AI，再貼上下面的提示詞：</p>
