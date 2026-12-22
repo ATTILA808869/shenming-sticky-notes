@@ -8,7 +8,7 @@ test("price comes from the table plus shipping", () => {
   const p = printPrice(P, "BC02", 2, 200, "DELIVERY")!;
   assert.equal(p.price, 330);
   assert.equal(p.total, 430);
-  assert.equal(printPrice(P, "BC08", 1, 500, "PICKUP")!.total, 920);
+  assert.equal(printPrice(P, "BC08", 1, 500, "PICKUP")!.total, 980);
   assert.equal(printPrice(P, "BC02", 3, 200, "DELIVERY"), null);
   assert.equal(printPrice(P, "BC02", 2, 250, "DELIVERY"), null);
   assert.equal(printPrice(P, "NOPE", 2, 200, "DELIVERY"), null);

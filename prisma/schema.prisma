@@ -52,6 +52,7 @@ model PrintOrder {
   total          Int
   name           String      @db.VarChar(60)
   phone          String      @db.VarChar(30)
+  email          String?     @db.VarChar(120)
   address        String?     @db.VarChar(200)
   invoiceTitle   String?     @db.VarChar(100)
   taxId          String?     @db.VarChar(8)

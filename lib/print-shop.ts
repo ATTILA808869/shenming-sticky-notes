@@ -20,7 +20,7 @@ export interface PrintPricing {
 export const printQuantities: PrintQty[] = [200, 300, 500];
 export const printSides: PrintSides[] = [1, 2];
 export const shippingMethods: ShippingMethod[] = ["DELIVERY", "PICKUP"];
-export const shippingLabels: Record<ShippingMethod, string> = { DELIVERY: "宅配", PICKUP: "自取" };
+export const shippingLabels: Record<ShippingMethod, string> = { DELIVERY: "宅配", PICKUP: "7-11 超商交貨便" };
 
 const p = (s200: number, s300: number, s500: number, d200: number, d300: number, d500: number) =>
   ({ 1: { 200: s200, 300: s300, 500: s500 }, 2: { 200: d200, 300: d300, 500: d500 } }) as PrintMaterial["prices"];
@@ -39,7 +39,7 @@ export const defaultPricing: PrintPricing = {
   ],
   shipping: {
     DELIVERY: { label: "宅配", fee: 100, enabled: true },
-    PICKUP: { label: "自取", fee: 0, enabled: true }
+    PICKUP: { label: "7-11 超商交貨便", fee: 60, enabled: true }
   }
 };
 

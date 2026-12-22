@@ -73,6 +73,7 @@ export default async function PrintOrdersPage({ searchParams }: { searchParams: 
                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                   <dt className="text-neutral-600">姓名</dt><dd>{o.name}</dd>
                   <dt className="text-neutral-600">電話</dt><dd><a href={"tel:" + o.phone} className="underline">{o.phone}</a></dd>
+                  {o.email && <><dt className="text-neutral-600">Email</dt><dd className="break-all"><a href={"mailto:" + o.email} className="underline">{o.email}</a></dd></>}
                   <dt className="text-neutral-600">取件</dt><dd>{shippingLabels[o.shippingMethod as ShippingMethod] ?? o.shippingMethod}{o.address ? "：" + o.address : ""}</dd>
                   <dt className="text-neutral-600">發票</dt><dd>{o.invoiceTitle || o.taxId ? `${o.invoiceTitle ?? ""} ${o.taxId ?? ""}` : "個人"}</dd>
                   <dt className="text-neutral-600">金額</dt><dd>印刷 {formatTwd(o.price)} ＋ 運費 {formatTwd(o.shippingFee)} ＝ <b>{formatTwd(o.total)}</b></dd>

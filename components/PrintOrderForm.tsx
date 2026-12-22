@@ -49,7 +49,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
     setChoice(c);
   }
   const [files, setFiles] = useState<Record<Side, Upload>>({ FRONT: { state: "idle" }, BACK: { state: "idle" } });
-  const [form, setForm] = useState({ name: "", phone: "", address: "", invoiceTitle: "", taxId: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", email: "", address: "", invoiceTitle: "", taxId: "", note: "" });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const price = printPrice(pricing, material, sides, qty, shipping);
@@ -176,9 +176,12 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
         </Choice>)}
       </div>
       <div className="print-fields">
-        {field("name", "姓名", { autoComplete: "name", required: true })}
-        {field("phone", "電話", { type: "tel", autoComplete: "tel", required: true })}
-        {shipping === "DELIVERY" && field("address", "收件地址", { autoComplete: "street-address", required: true })}
+        {field("name", "收件人姓名", { autoComplete: "name", required: true })}
+        {field("phone", "收件人電話", { type: "tel", autoComplete: "tel", required: true })}
+        {field("email", shipping === "PICKUP" ? "收件人 Email" : "Email（選填）", { type: "email", autoComplete: "email", required: shipping === "PICKUP" })}
+        {shipping === "DELIVERY"
+          ? field("address", "收件地址", { autoComplete: "street-address", required: true })
+          : field("address", "指定 7-11 門市（店名或店號）", { required: true, placeholder: "例：彰化中正門市 123456" })}
         {field("invoiceTitle", "發票抬頭（選填）")}
         {field("taxId", "統一編號（選填）", { inputMode: "numeric", maxLength: 8 })}
         <label className="grid gap-1 text-sm font-semibold">備註（選填）
