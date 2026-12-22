@@ -144,3 +144,17 @@ export const getOrderByToken = (token: string) => prisma.printOrder.findUnique({
   select: { orderNo: true, status: true, materialName: true, sides: true, quantity: true, price: true, shippingMethod: true,
     shippingFee: true, total: true, name: true, last5: true, createdAt: true }
 });
+
+/** Digits only, so "0912-345-678" and "0912345678" match. */
+export const phoneDigits = (phone: string) => phone.replace(/\D/g, "");
+
+/** A customer's own orders, found by the phone they ordered with. Only what the order page already shows. */
+export async function findOrdersByPhone(phone: unknown) {
+  const digits = typeof phone === "string" ? phoneDigits(phone) : "";
+  if (digits.length < 8 || digits.length > 15) throw new PrintOrderError("請輸入下單時填的電話。");
+  return prisma.$queryRaw<{ orderNo: string; token: string; status: string; materialName: string; sides: number;
+    quantity: number; shippingMethod: string; total: number; last5: string | null; createdAt: Date }[]>`
+    SELECT "orderNo", "token", "status", "materialName", "sides", "quantity", "shippingMethod", "total", "last5", "createdAt"
+    FROM "PrintOrder" WHERE regexp_replace("phone", '[^0-9]', '', 'g') = ${digits}
+    ORDER BY "createdAt" DESC LIMIT 20`;
+}
