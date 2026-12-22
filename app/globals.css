@@ -182,3 +182,28 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-lookup-hint { margin:10px 0 0;color:var(--brand-muted);font-size:14px; }
 .print-lookup-list .print-mini { display:inline-block;margin-top:10px; }
 .print-track-link { max-width:880px;margin:0 0 14px;font-size:15px; } .print-track-link a { color:var(--brand-red-dark);font-weight:800;text-decoration:underline; }
+.print-help { background:#fff8ec;border:1px solid #f3dcc0;border-radius:12px;max-width:880px;margin-bottom:18px; }
+.print-help > summary { cursor:pointer;padding:14px 18px;font-weight:800;color:var(--brand-red-dark);list-style:none;display:flex;gap:8px;align-items:center;line-height:1.5; }
+.print-help > summary::-webkit-details-marker { display:none; }
+.print-help > summary::before { content:"＋";display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--brand-red-dark);color:white;font-size:14px; }
+.print-help[open] > summary::before { content:"－"; }
+.print-help-body { padding:0 18px 16px;line-height:1.75;font-size:15px; }
+.print-help-body h4 { font-weight:900;font-size:16px;margin:16px 0 6px; }
+.print-help-body h4:first-child { margin-top:0; }
+.print-help-body ol { list-style:decimal;padding-left:22px; }
+.print-help-body ul { list-style:disc;padding-left:22px; }
+.print-help-body li { margin:4px 0; }
+.print-help-materials { display:grid;gap:8px; }
+.print-help-materials > div { background:white;border-radius:8px;padding:8px 12px; }
+.print-help-materials dt { font-weight:800; }
+.print-help-materials dd { color:#4a3a2a;font-size:14px; }
+.print-help-table { width:100%;border-collapse:collapse;background:white;font-size:14px;margin:4px 0 8px; }
+.print-help-table th, .print-help-table td { border:1px solid #f3dcc0;padding:6px 8px;text-align:left;vertical-align:top; }
+.print-help-table small { color:var(--brand-muted); }
+.print-help-note { color:var(--brand-muted);font-size:14px; }
+.print-prompt { background:white;border:1px solid #f3dcc0;border-radius:10px;padding:10px 12px;margin:8px 0; }
+.print-prompt-head { display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px; }
+.print-prompt pre { white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;background:#faf6f0;border-radius:6px;padding:8px 10px;margin:0;user-select:all; }
+.print-prompt-msg { color:#14553c;font-weight:700;font-size:14px;margin-top:6px; }
+.print-help-inner { margin:0 18px 16px;background:white; }
+.print-help-inline { margin:10px 0 14px;max-width:none; }
