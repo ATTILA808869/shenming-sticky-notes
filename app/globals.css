@@ -160,12 +160,12 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-guide { position:relative;display:block;width:100%;max-width:420px;margin:0; }
 .print-guide img { display:block;width:100%;height:auto;object-fit:fill;border-radius:4px;background:#fafafa; }
 .print-guide svg { position:absolute;inset:0;width:100%;height:100%;pointer-events:none; }
-.print-legend { display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--brand-muted); }
+.print-legend { display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:#3a2a1a;margin:4px 0 8px; }
 .print-legend span { display:inline-flex;align-items:center;gap:5px; }
-.print-legend i { display:inline-block;width:18px;height:10px; }
-.lg-cut { border-top:2px dashed #c0262d; }
+.print-legend i { display:inline-block;width:22px;height:12px; }
+.lg-cut { border-top:2px dashed #e0262d; }
 .lg-bleed { background:rgba(80,80,80,.35); }
-.lg-safe { border-top:2px dashed #1f5fbf; }
+.lg-safe { border:2px dashed #1f6fff;border-radius:2px; }
 .print-bleed { display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px; }
 .print-bleed label { display:inline-flex;align-items:center;gap:5px;cursor:pointer; }
 .print-done { display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:10px;background:#e8f6ef;color:#14553c;font-weight:700;line-height:1.6; }
@@ -207,3 +207,8 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
 .print-prompt-msg { color:#14553c;font-weight:700;font-size:14px;margin-top:6px; }
 .print-help-inner { margin:0 18px 16px;background:white; }
 .print-help-inline { margin:10px 0 14px;max-width:none; }
+.print-guide-tag { position:absolute;transform:translate(8px,-50%);opacity:.9;background:rgba(31,111,255,.92);color:white;font-size:11px;font-weight:800;padding:1px 6px;border-radius:4px;pointer-events:none;white-space:nowrap; }
+.print-fit { margin:8px 0 4px;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:800;line-height:1.6;max-width:420px; }
+.print-fit-ok { background:#e8f6ef;color:#14553c; }
+.print-fit-edge { background:#fdecea;color:#b42318; }
+.print-bleed-note { font-size:12px;color:var(--brand-muted);margin-top:2px; }

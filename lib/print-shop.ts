@@ -124,7 +124,7 @@ export function checkCardImage(width: number, height: number): ImageCheck {
   if (!(width > 0 && height > 0)) return { ok: false, error: "讀不到圖片尺寸，請換一張圖。" };
   const ratio = Math.max(width, height) / Math.min(width, height);
   if (ratio < cardRatio.min || ratio > cardRatio.max) {
-    return { ok: false, error: `圖片比例不像名片（目前 ${width}×${height}）。請用 92×56 mm（含出血）或 90×54 mm 的比例。` };
+    return { ok: false, error: `圖片比例不像名片（目前 ${width}×${height}）。請用 92×56 mm 或 90×54 mm 的比例（直式、橫式都可以）。` };
   }
   if (Math.min(width, height) < lowResShortSide) {
     return { ok: true, warning: `圖片只有 ${width}×${height} 像素，印出來可能會模糊，建議用 1087×661 以上。` };
@@ -152,5 +152,5 @@ export function guessBleed(width: number, height: number): BleedMode {
   const withBleed = (card.trimW + 2 * card.bleed) / (card.trimH + 2 * card.bleed);
   return Math.abs(r - withBleed) <= Math.abs(r - card.trimW / card.trimH) ? "INCLUDED" : "TRIM";
 }
-export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "已含出血（92×56 mm）", TRIM: "只有成品尺寸（90×54 mm）" };
+export const bleedLabels: Record<BleedMode, string> = { INCLUDED: "我的圖有多留邊（92×56 mm）", TRIM: "我的圖剛好是名片大小（90×54 mm）" };
 
