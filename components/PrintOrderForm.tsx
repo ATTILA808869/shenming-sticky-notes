@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PrintCardGuide, PrintGuideLegend } from "@/components/PrintCardGuide";
 import { PrintHelp, PrintSizeHelp } from "@/components/PrintHelp";
-import { TaiziTip, TaiziToggle } from "@/components/TaiziTip";
+import { TaiziIntro, TaiziTip } from "@/components/TaiziTip";
 import { activeMaterials, activeShipping, bleedLabels, checkCardImage, guessBleed, type BleedMode, formatTwd, printPrice, printQuantities, printSides, shippingLabels, type PrintPricing, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
 
 type Side = "FRONT" | "BACK";
@@ -117,11 +117,11 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
     </label>;
 
   return <form onSubmit={submit} className="print-form" noValidate>
-    <TaiziToggle />
+    <TaiziIntro steps={["選材質、單雙面和數量", "上傳名片圖，看文字有沒有在藍框裡", "填收件資料、送出訂單", "轉帳後填後五碼，按「通知店家」"]} />
     <PrintHelp materials={materials} />
     <section className="print-step">
       <h2><span>1</span>選材質</h2>
-      <TaiziTip>第一次做名片、不知道選哪種？選「雙面霧卡」最不會出錯！</TaiziTip>
+      <TaiziTip side="right">不知道選哪種紙？選<b>「雙面霧卡」</b>最不會出錯！每種紙的差別，可以點上面的「第一次訂名片？看這裡」。</TaiziTip>
       <div className="print-choices">
         {materials.map(m => <Choice key={m.code} name="material" checked={material === m.code} onChange={() => pick({ material: m.code })}>
           <b>{m.name}</b>{m.note && <small>{m.note}</small>}<small>{formatTwd(lowest(m))} 起</small>
@@ -181,7 +181,7 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
 
     <section className="print-step">
       <h2><span>3</span>收件資料</h2>
-      <TaiziTip>電話要填對喔！之後在「查詢訂單」輸入這支電話，就能看到名片做到哪了。</TaiziTip>
+      <TaiziTip side="right">電話要填對喔！之後在「查詢訂單」輸入這支電話，就能看到名片做到哪一步了。</TaiziTip>
       <div className="print-choices print-choices-row">
         {ships.map(k => <Choice key={k} name="shipping" checked={shipping === k} onChange={() => setShipping(k)}>
           <b>{shippingLabels[k]}</b><small>{pricing.shipping[k].fee ? "運費 " + formatTwd(pricing.shipping[k].fee) : "免運費"}</small>

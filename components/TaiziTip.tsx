@@ -21,15 +21,38 @@ function useHidden() {
   return [hidden, set] as const;
 }
 
-/** 三太子解說員：一句白話提示，可以整頁收起。 */
-export function TaiziTip({ children }: { children: React.ReactNode }) {
+const full = "/images/print-guide-taizi-full.webp";
+
+/** 三太子解說員：全身站在對話框旁邊說一句白話提示，可以整頁收起。 */
+export function TaiziTip({ children, side = "left", title = "三太子說" }: { children: React.ReactNode; side?: "left" | "right"; title?: string }) {
   const [hidden, setHidden] = useHidden();
   if (hidden) return null;
-  return <div className="taizi-tip" role="note">
-    {/* eslint-disable-next-line @next/next/no-img-element -- tiny static mascot */}
-    <img src="/images/print-guide-taizi.webp" alt="三太子" width={56} height={56} />
-    <p className="taizi-bubble"><b>三太子小提醒</b>{children}</p>
-    <button type="button" className="taizi-close" onClick={() => setHidden(true)} aria-label="收起三太子提示" title="收起三太子提示">×</button>
+  return <div className={`taizi taizi-${side}`} role="note">
+    {/* eslint-disable-next-line @next/next/no-img-element -- small static mascot */}
+    <img className="taizi-figure" src={full} alt="三太子" width={239} height={400} />
+    <div className="taizi-say">
+      <p className="taizi-title">{title}</p>
+      <div className="taizi-text">{children}</div>
+      <button type="button" className="taizi-close" onClick={() => setHidden(true)} aria-label="收起三太子解說" title="收起三太子解說">×</button>
+    </div>
+  </div>;
+}
+
+/** 頁面最上面的開場：三太子自我介紹，帶客人看一遍流程。 */
+export function TaiziIntro({ steps }: { steps: string[] }) {
+  const [hidden, setHidden] = useHidden();
+  if (hidden) return <TaiziToggle />;
+  return <div className="taizi taizi-intro" role="note">
+    {/* eslint-disable-next-line @next/next/no-img-element -- small static mascot */}
+    <img className="taizi-figure" src={full} alt="三太子" width={239} height={400} />
+    <div className="taizi-say">
+      <p className="taizi-title">三太子來帶路！</p>
+      <div className="taizi-text">
+        <p>做名片不難，跟著我走 {steps.length} 步就好：</p>
+        <ol className="taizi-steps">{steps.map((t, i) => <li key={t}><span>{i + 1}</span>{t}</li>)}</ol>
+      </div>
+      <button type="button" className="taizi-close" onClick={() => setHidden(true)} aria-label="收起三太子解說" title="收起三太子解說">×</button>
+    </div>
   </div>;
 }
 
@@ -39,6 +62,6 @@ export function TaiziToggle() {
   if (!hidden) return null;
   return <button type="button" className="taizi-show" onClick={() => setHidden(false)}>
     {/* eslint-disable-next-line @next/next/no-img-element -- tiny static mascot */}
-    <img src="/images/print-guide-taizi.webp" alt="" width={24} height={24} />叫三太子回來解說
+    <img src="/images/print-guide-taizi.webp" alt="" width={28} height={28} />叫三太子回來解說
   </button>;
 }
