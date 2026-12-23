@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PrintCardGuide, PrintGuideLegend } from "@/components/PrintCardGuide";
 import { PrintHelp, PrintSizeHelp } from "@/components/PrintHelp";
 import { TaiziIntro, TaiziTip } from "@/components/TaiziTip";
+import { PrintMaterialShowcase } from "@/components/PrintMaterialShowcase";
 import { activeMaterials, activeShipping, bleedLabels, checkCardImage, guessBleed, type BleedMode, formatTwd, printPrice, printQuantities, printSides, shippingLabels, type PrintPricing, type PrintQty, type PrintSides, type ShippingMethod } from "@/lib/print-shop";
 
 type Side = "FRONT" | "BACK";
@@ -127,18 +128,23 @@ export function PrintOrderForm({ pricing }: { pricing: PrintPricing }) {
           <b>{m.name}</b>{m.note && <small>{m.note}</small>}<small>{formatTwd(lowest(m))} 起</small>
         </Choice>)}
       </div>
-      <h3>印刷面</h3>
-      <div className="print-choices print-choices-row">
-        {printSides.map(s => <Choice key={s} name="sides" checked={sides === s} onChange={() => pick({ sides: s })}
-          disabled={!printQuantities.some(q => current?.prices[s][q])}>
-          <b>{s === 2 ? "雙面" : "單面"}</b><small>{s === 2 ? "正反面都印" : "只印正面"}</small>
-        </Choice>)}
-      </div>
-      <h3>數量</h3>
-      <div className="print-choices print-choices-row">
-        {printQuantities.map(q => <Choice key={q} name="qty" checked={qty === q} onChange={() => pick({ qty: q })} disabled={!current?.prices[sides][q]}>
-          <b>{q} 張</b><small>{current?.prices[sides][q] ? formatTwd(current.prices[sides][q]!) : "不提供"}</small>
-        </Choice>)}
+      <div className="print-mat-row">
+        <div className="print-mat-options">
+        <h3>印刷面</h3>
+        <div className="print-choices print-choices-row">
+          {printSides.map(s => <Choice key={s} name="sides" checked={sides === s} onChange={() => pick({ sides: s })}
+            disabled={!printQuantities.some(q => current?.prices[s][q])}>
+            <b>{s === 2 ? "雙面" : "單面"}</b><small>{s === 2 ? "正反面都印" : "只印正面"}</small>
+          </Choice>)}
+        </div>
+        <h3>數量</h3>
+        <div className="print-choices print-choices-row">
+          {printQuantities.map(q => <Choice key={q} name="qty" checked={qty === q} onChange={() => pick({ qty: q })} disabled={!current?.prices[sides][q]}>
+            <b>{q} 張</b><small>{current?.prices[sides][q] ? formatTwd(current.prices[sides][q]!) : "不提供"}</small>
+          </Choice>)}
+        </div>
+        </div>
+        <PrintMaterialShowcase material={current} />
       </div>
     </section>
 

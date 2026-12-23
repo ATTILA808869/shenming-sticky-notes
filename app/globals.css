@@ -247,3 +247,17 @@ main > .print-step { margin-bottom:18px;max-width:880px; }
   .taizi-say { font-size:14px;padding:8px 32px 10px 12px;margin-bottom:12px; }
   .taizi-intro .taizi-say { margin-bottom:16px; }
 }
+.print-mat-row { display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;align-items:start; }
+.print-showcase { margin:16px 0 0;background:#fff8ec;border:1px solid #f3dcc0;border-radius:12px;overflow:hidden; }
+.print-showcase img, .print-showcase-empty { display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:#f6ead6; }
+.print-showcase-empty { display:grid;place-content:center;gap:4px;text-align:center;background:repeating-linear-gradient(45deg,#f8eedd 0 12px,#f3e4c9 12px 24px);color:#9a7b5a; }
+.print-showcase-empty span { font-size:20px;font-weight:900;color:var(--brand-red-dark); }
+.print-showcase-empty small { font-size:13px; }
+.print-showcase figcaption { padding:10px 14px 14px;font-size:14px;line-height:1.7;color:#3a2a1a; }
+.print-showcase figcaption b { font-size:16px;font-weight:900;margin-right:8px; }
+.print-showcase-tag { display:inline-block;padding:0 8px;border-radius:999px;background:var(--brand-red-dark);color:#ffe9a8;font-size:12px;font-weight:800;vertical-align:2px; }
+.print-showcase figcaption p { margin-top:4px; }
+@media (max-width: 720px) {
+  .print-mat-row { grid-template-columns:1fr;gap:0; }
+  .print-showcase { order:-1; }
+}

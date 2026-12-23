@@ -3,16 +3,16 @@
 import { useState } from "react";
 import type { PrintMaterial } from "@/lib/print-shop";
 
-/** 白話的材質說明，名字對得上的材質才會顯示。 */
-const materialHelp: Record<string, string> = {
-  "雙面霧卡": "最多人選。表面霧面、不反光，顏色和文字都很清楚，正反面都好印。不知道選什麼就選它。",
-  "一級卡": "最便宜的基本款，適合大量發送、活動傳單式的名片。",
-  "水彩紙": "表面有水彩紙的紋路，摸起來有手感，適合手繪、文青、插畫風格。紋路會讓很細的線條和很小的字比較不銳利。",
-  "來妮子": "有細緻布紋的質感紙，看起來比較高級、典雅。和水彩紙一樣，太細的線和太小的字較不清楚。",
-  "象牙卡": "偏白的平滑卡紙，顏色乾淨，適合簡約、商務風格。",
-  "超級合成卡": "塑膠材質，完全防水、弄濕也不會破，適合餐飲、戶外、常會碰到水的場合。滿版照片的顏色可能和螢幕上稍有差異。",
-  "頂級象牙卡": "比一般象牙卡更厚、更挺，拿在手上有份量，適合想要質感的品牌。",
-  "星幻紙": "表面有閃亮的珠光效果，很吸睛。因為會反光，QR code 建議印大一點並先用手機試掃。"
+/** 白話的材質說明，依材質代碼對應（後台改了材質名稱也找得到）。 */
+export const materialHelp: Record<string, string> = {
+  BC02: "最多人選。表面霧面、不反光，顏色和文字都很清楚，正反面都好印。不知道選什麼就選它。",
+  BC01: "最便宜的基本款，適合大量發送、活動傳單式的名片。",
+  BC03: "表面有水彩紙的紋路，摸起來有手感，適合手繪、文青、插畫風格。紋路會讓很細的線條和很小的字比較不銳利。",
+  BC04: "有細緻布紋的質感紙，看起來比較高級、典雅。和水彩紙一樣，太細的線和太小的字較不清楚。",
+  BC05: "偏白的平滑卡紙，顏色乾淨，適合簡約、商務風格。",
+  BC06: "塑膠材質，完全防水、弄濕也不會破，適合餐飲、戶外、常會碰到水的場合。滿版照片的顏色可能和螢幕上稍有差異。",
+  BC07: "比一般象牙卡更厚、更挺，拿在手上有份量，適合想要質感的品牌。",
+  BC08: "表面有閃亮的珠光效果，很吸睛。因為會反光，QR code 建議印大一點並先用手機試掃。"
 };
 
 export const aiPrompt = (vertical: boolean) => `請幫我把這張名片圖片重新調整成可以直接印刷的尺寸：
@@ -79,13 +79,13 @@ export function PrintSizeHelp() {
 
 /** 「選材質」上方的教學。 */
 export function PrintHelp({ materials }: { materials: PrintMaterial[] }) {
-  const known = materials.filter(m => materialHelp[m.name]);
+  const known = materials.filter(m => materialHelp[m.code]);
   return <details className="print-help">
     <summary>第一次訂名片？看這裡：材質怎麼選、圖片尺寸怎麼做</summary>
     <div className="print-help-body">
       <h4>材質怎麼選</h4>
       <dl className="print-help-materials">
-        {known.map(m => <div key={m.code}><dt>{m.name}</dt><dd>{materialHelp[m.name]}</dd></div>)}
+        {known.map(m => <div key={m.code}><dt>{m.name}</dt><dd>{materialHelp[m.code]}</dd></div>)}
       </dl>
       <h4>單面還是雙面</h4>
       <p><b>單面</b>只印正面，背面是白的，比較便宜。<b>雙面</b>正反面都印，背面可以放地址、QR code、營業時間或 LOGO。選雙面就要上傳正面、背面兩張圖。</p>
