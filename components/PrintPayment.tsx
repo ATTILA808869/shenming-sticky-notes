@@ -2,6 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
+import { TaiziTip } from "@/components/TaiziTip";
 import { bankInfo, formatTwd, isLast5, printLineId, printLineUrl } from "@/lib/print-shop";
 
 async function copyText(text: string) {
@@ -43,6 +44,7 @@ export function PrintPayment({ token, orderNo, total, savedLast5 }: { token: str
 
   return <section className="print-step print-pay">
     <h2>匯款資訊</h2>
+    <TaiziTip>轉好帳後填你帳戶的後五碼，按「通知店家」，我們這邊馬上就會收到！</TaiziTip>
     <dl className="print-dl">
       <dt>銀行</dt><dd>{bankInfo.bank}（代號 {bankInfo.bankCode}）{bankInfo.branch}</dd>
       <dt>帳號</dt><dd><span className="font-bold tabular-nums">{bankInfo.account}</span>{" "}
