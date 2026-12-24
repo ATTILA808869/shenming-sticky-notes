@@ -163,7 +163,9 @@ body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var
   .paper-studio #edit .num-field input::-webkit-inner-spin-button,.paper-studio #edit .num-field input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   .paper-studio #edit .num-field input:hover{border-color:#cdb08a}
   .paper-studio #edit .num-field span{width:1.1rem;font-size:12px;color:var(--brand-muted)}
-  .paper-studio #duplicate,.paper-studio #remove{min-height:34px;margin:8px 6px 0 0;padding:0 12px;font-size:13px;border-radius:9px}
+  .paper-studio #duplicate{align-items:center;vertical-align:middle}
+  .paper-studio #seat,.paper-studio #remove{vertical-align:middle}
+  .paper-studio #duplicate,.paper-studio #seat,.paper-studio #remove{min-height:34px;margin:8px 6px 0 0;padding:0 12px;font-size:13px;border-radius:9px}
   .paper-studio #remove{color:#99241e}
 
   /* Key guide in the bottom-left corner of the preview. */
@@ -249,7 +251,7 @@ body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var
   .paper-studio #edit input[type=range]{margin:0;height:44px}
   .paper-studio #edit output{display:block;font-size:12px;color:var(--brand-muted);text-align:right;font-variant-numeric:tabular-nums}
   .paper-studio #edit button.phone-step{display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;font-size:22px}
-  .paper-studio #edit:disabled :is(label,.adjust-row,#remove){display:none}
+  .paper-studio #edit:disabled :is(label,.adjust-row,#seat,#remove){display:none}
   .paper-studio #edit:disabled #empty-edit{display:block;margin:6px 0;color:var(--brand-muted)}
   .paper-studio #export-panel{align-self:start;padding:8px;border:1px solid var(--brand-line);border-radius:8px;background:var(--brand-surface)}
   .paper-studio #stage #export-actions{margin:0}

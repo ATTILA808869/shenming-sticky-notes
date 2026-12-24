@@ -54,6 +54,8 @@ const itemHeight=item=>item.width*(item.mesh?item.mesh.height:item.image.height/
 let base=0,tris=makeTriangles(models[0]);
 let a=.42,b=.43,zoom=1,drag,hitLayers=[],meshCache,frame,fieldsDirty=false;
 let meshScene,meshSceneRequest;
+// Logical size of the preview; the canvas itself holds more pixels on sharp screens.
+const view={w:1,h:1};
 const pointers=new Map();
 let gesture,panX=0,panY=0,handles=[],selectionBox,inertia,lastTap;
 const HANDLE_RADIUS=15,HANDLE_HIT=26;
@@ -67,16 +69,31 @@ function schedule(){
    draw();
  });
 }
-function draw(showSelection=true){
+// The 3D renderer draws everything. The slower 2D drawing below it is only for
+// devices without WebGL, and cannot show 3D accessories.
+function loadScene(){
+ meshSceneRequest??=import('/paper-art-assets/scene.mjs').then(({createPaperArtScene})=>{
+   sceneFailed=false;
+   meshScene=createPaperArtScene({onRestore:schedule});schedule();return meshScene;
+ }).catch(error=>{meshSceneRequest=undefined;sceneFailed=true;schedule();throw error});
+ return meshSceneRequest;
+}
+let sceneFailed=!isOfficial;
+if(isOfficial)loadScene().catch(error=>console.warn('3D view unavailable',error));
+function draw(showSelection=true,minPixelRatio=1){
  updateViewStatus();
   const w=canvas.clientWidth,h=canvas.clientHeight,s=viewSize(w,h);
- if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- if(meshScene&&hasMesh()){
+ const ratio=Math.max(minPixelRatio,Math.min(2,devicePixelRatio||1)),pw=Math.round(w*ratio),ph=Math.round(h*ratio);
+ view.w=w;view.h=h;
+ if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ if(!meshScene&&!sceneFailed){ctx.clearRect(0,0,w,h);return}
+ if(meshScene){
    const result=meshScene.draw({base:models[base],items:activeItems,selection:showSelection?selected():null,
-     width:w,height:h,scale:s,yaw:a,pitch:b,target:viewTarget()});
+     width:w,height:h,pixelRatio:ratio,scale:s,yaw:a,pitch:b,target:viewTarget()});
    if(!result)return;
    ctx.clearRect(0,0,w,h);
-   ctx.drawImage(result.canvas,panX,panY);
+   ctx.drawImage(result.canvas,panX,panY,w,h);
    const outline=result.outline;
    selectionBox=undefined;
    if(outline){
@@ -153,14 +170,14 @@ function draw(showSelection=true){
 function scale(k){zoom=Math.min(2.5,Math.max(.6,zoom*k));schedule()}
 function clampPan(){
  const reach=.6*Math.max(1,zoom);
- panX=Math.max(-canvas.width*reach,Math.min(canvas.width*reach,panX));
- panY=Math.max(-canvas.height*reach,Math.min(canvas.height*reach,panY));
+ panX=Math.max(-view.w*reach,Math.min(view.w*reach,panX));
+ panY=Math.max(-view.h*reach,Math.min(view.h*reach,panY));
 }
 // Zoom toward the mouse, so the spot under the cursor stays under the cursor.
 function zoomAt(k,point){
  const before=zoom;scale(k);
  if(!point)return;
- const f=zoom/before,[x,y]=localPoint(point),cx=x-canvas.width/2,cy=y-canvas.height/2;
+ const f=zoom/before,[x,y]=localPoint(point),cx=x-view.w/2,cy=y-view.h/2;
  panX=cx-(cx-panX)*f;panY=cy-(cy-panY)*f;clampPan();
 }
 function updateViewStatus(){
@@ -231,10 +248,10 @@ function hideHint(){
 }
 function pickAt(event){
  const rect=canvas.getBoundingClientRect();
- if(meshScene&&hasMesh())return meshScene.pick((event.clientX-rect.left-panX*rect.width/canvas.width)/rect.width,
-   (event.clientY-rect.top-panY*rect.height/canvas.height)/rect.height);
- const x=(event.clientX-rect.left)*canvas.width/rect.width;
- const y=(event.clientY-rect.top)*canvas.height/rect.height;
+ if(meshScene)return meshScene.pick((event.clientX-rect.left-panX*rect.width/view.w)/rect.width,
+   (event.clientY-rect.top-panY*rect.height/view.h)/rect.height);
+ const x=(event.clientX-rect.left)*view.w/rect.width;
+ const y=(event.clientY-rect.top)*view.h/rect.height;
  for(let i=hitLayers.length-1;i>=0;i--){
    const {pts,item,textured}=hitLayers[i], [[ox,oy],[ax,ay],[bx,by]]=pts;
    if(x<Math.min(ox,ax,bx,textured?ax+bx-ox:ox)||x>Math.max(ox,ax,bx,textured?ax+bx-ox:ox)||
@@ -250,6 +267,7 @@ function pickAt(event){
 const coords=e=>[e.clientX,e.clientY];
 // Small cards are hard to hit with a finger: accept a touch just outside the picture.
 function nearbyItem(x,y,reach=18){
+ if(meshScene)return meshScene.nearby(x-panX,y-panY,reach);
  let best,bestDistance=reach;
  for(const {pts,item,textured} of hitLayers){
    if(!textured)continue;
@@ -261,7 +279,7 @@ function nearbyItem(x,y,reach=18){
 }
 function localPoint([x,y]){
  const rect=canvas.getBoundingClientRect();
- return [(x-rect.left)*canvas.width/rect.width,(y-rect.top)*canvas.height/rect.height];
+ return [(x-rect.left)*view.w/rect.width,(y-rect.top)*view.h/rect.height];
 }
 function twoFingers(){
  const [p,q]=pointers.values();
@@ -302,7 +320,7 @@ canvas.onpointerdown=e=>{
  const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
  const center=viewTarget();
  const depth=item?((item.y+itemHeight(item)/2-center)*sb+(item.x*sa+item.z*ca)*cb):0;
- const rect=canvas.getBoundingClientRect(), units=(1-.62*depth)/viewSize(canvas.width,canvas.height);
+ const rect=canvas.getBoundingClientRect(), units=(1-.62*depth)/viewSize(view.w,view.h);
  const pivot=selectionBox?[(selectionBox.l+selectionBox.r)/2,(selectionBox.t+selectionBox.b)/2]:[lx,ly];
  drag={id:e.pointerId,mode,item,hit,touch,point:coords(e),start:coords(e),
    origin:item&&{x:item.x,y:item.y,z:item.z,turn:item.turn},startAngle:Math.atan2(ly-pivot[1],lx-pivot[0]),pivot,
@@ -315,8 +333,8 @@ canvas.onpointermove=e=>{
  if(pointers.size===2&&gesture){
    const next=twoFingers();
    if(gesture.distance>0&&next.distance>0)scale(next.distance/gesture.distance);
-   panX=Math.max(-canvas.width*.6,Math.min(canvas.width*.6,panX+next.mid[0]-gesture.mid[0]));
-   panY=Math.max(-canvas.height*.6,Math.min(canvas.height*.6,panY+next.mid[1]-gesture.mid[1]));
+   panX=Math.max(-view.w*.6,Math.min(view.w*.6,panX+next.mid[0]-gesture.mid[0]));
+   panY=Math.max(-view.h*.6,Math.min(view.h*.6,panY+next.mid[1]-gesture.mid[1]));
    if(gesture.item&&activeItems.includes(gesture.item)){
      gesture.twist+=wrapAngle((next.angle-gesture.angle)*180/Math.PI);
      // Ignore the small twist that comes with an ordinary pinch.
@@ -336,13 +354,13 @@ canvas.onpointermove=e=>{
    drag.point=coords(e);
  }else if(item&&mode==='move'){
    // Slide along the floor of the current layer so height never changes by accident.
-   const u=dx*canvas.width/rect.width*units,v=-dy*canvas.height/rect.height*units;
+   const u=dx*view.w/rect.width*units,v=-dy*view.h/rect.height*units;
    const forward=v/Math.max(.5,Math.abs(sb));
    item.x=bounded('x',origin.x+u*ca-forward*sa);
    item.z=bounded('z',origin.z-u*sa-forward*ca);
    fieldsDirty=true;
  }else if(item&&mode==='height'){
-   const v=-dy*canvas.height/rect.height*units;
+   const v=-dy*view.h/rect.height*units;
    item.y=bounded('y',origin.y+v/Math.max(.35,cb));
    fieldsDirty=true;
  }else if(item&&mode==='rotate'){
@@ -578,21 +596,50 @@ async function placePicture(url,name,model,items,widthCm){
 }
 
 const accessoryMeshes=new Map();
+// Where a new accessory may stand, best spots first: on the piece, then on the table in front.
+function accessorySpots(model,width,depth){
+ const scale=baseScales[model],gap=.006,spots=[];
+ if(model===0){
+   // Top of the cake: keep the centre of every piece well inside the edge.
+   const radius=.066,step=width+gap,row=depth+gap;
+   for(const dz of [0,1,-1,2,-2])for(const dx of [0,-1,1,-2,2]){
+     const x=dx*step,z=.005*scale+dz*row;
+     if(Math.hypot(Math.abs(x)+width*.3,Math.abs(z)+depth*.3)<=radius||(!dx&&!dz))spots.push([x,z,baseHeights[0]+.05]);
+   }
+ }else for(const z of [.075,-.075])for(const x of [.109,-.109])spots.push([x*scale,z*scale,.1]);
+ const front=(model===0?.137:.103)+depth/2+.012;
+ for(let i=0;i<13;i++)spots.push([(i%2?-1:1)*Math.ceil(i/2)*(width+gap),front,.05]);
+ return spots.filter(([x,z])=>x===bounded('x',x)&&z===bounded('z',z));
+}
 async function placeAccessory(entry,model,items){
- meshSceneRequest??=import('/paper-art-assets/scene.mjs').then(({createPaperArtScene})=>{
-   meshScene=createPaperArtScene();return meshScene;
- }).catch(error=>{meshSceneRequest=undefined;throw error});
- const scene=await meshSceneRequest;
+ const scene=await loadScene();
  if(!accessoryMeshes.has(entry.model)){
    accessoryMeshes.set(entry.model,scene.load(entry.model).catch(error=>{accessoryMeshes.delete(entry.model);throw error}));
  }
- const mesh=await accessoryMeshes.get(entry.model),count=items.filter(item=>item.mesh).length;
- const scale=baseScales[model],offset=[0,-.048,.048,-.09,.09][count%5];
+ const mesh=await accessoryMeshes.get(entry.model),width=entry.initialWidth,depth=width*mesh.depth;
+ const spots=accessorySpots(model,width,depth).map(([x,z,from])=>({x,z,y:scene.surface(models[model],x,z,from,width,depth)}));
+ const overlaps=(spot,item)=>Math.abs(spot.x-item.x)<(width+item.width)*.48
+   &&Math.abs(spot.z-item.z)<(depth+item.width*item.mesh.depth)*.48
+   &&spot.y<item.y+itemHeight(item)&&item.y<spot.y+width*mesh.height;
+ const spot=spots.find(spot=>!items.some(item=>item.mesh&&overlaps(spot,item)))??spots.at(-1);
  if(items===activeItems)remember();
- items.push({name:entry.name,mesh,x:bounded('x',model===0?offset:.109*scale+offset),
-   y:model===0?baseHeights[model]:.022*scale,z:(model===0?.005:.075)*scale,
-   width:entry.initialWidth,turn:0});
+ items.push({name:entry.name,mesh,...spot,width,turn:0});
  if(items===activeItems&&a===.42&&b===.43)[a,b]=oblique();
+}
+// Width and depth of the area a decoration stands on, along the axes of the base.
+function footprint(item){
+ const theta=item.turn*Math.PI/180,c=Math.abs(Math.cos(theta)),s=Math.abs(Math.sin(theta));
+ const depth=item.mesh?item.width*item.mesh.depth:.004;
+ return [item.width*c+depth*s,item.width*s+depth*c];
+}
+// Lower (or lift, when slightly sunk in) the selection onto the paper right below it.
+function dropToSurface(){
+ const item=selected();
+ if(!item||!meshScene)return;
+ const from=item.y+Math.max(.01,Math.min(.03,itemHeight(item)/2));
+ remember('drop');
+ item.y=bounded('y',meshScene.surface(models[base],item.x,item.z,from,...footprint(item)));
+ fieldsDirty=true;schedule();
 }
 
 function showOfficialCards(cards,canPlace,options){
@@ -626,13 +673,14 @@ function showOfficialCards(cards,canPlace,options){
      button.onclick=async()=>{
        const items=activeItems,model=base;
        button.disabled=true;
+       if(card.kind==='accessory')cardStatus.textContent='正在載入「'+card.name+'」的 3D 模型…';
        try{
        if(card.kind==='accessory')await placeAccessory(card,model,items);
        else await placePicture(card.image,card.name,model,items,card.widthCm);
          if(items===activeItems)activateAdded('catalog');
          if(button.isConnected)cardStatus.textContent='已加入「'+card.name+'」。';
        }catch{
-         if(button.isConnected)cardStatus.textContent='無法讀取「'+card.name+'」，請再試一次。';
+         if(button.isConnected)cardStatus.textContent=card.kind==='accessory'&&sceneFailed?'這個裝置無法顯示 3D 配件，請換一個瀏覽器再試。':'無法讀取「'+card.name+'」，請再試一次。';
        }finally{
          button.disabled=false;
        }
@@ -780,7 +828,7 @@ if(isOfficial){
  }
  function renderExport(){
    try{
-     draw(false);
+     draw(false,2);
      const output=document.createElement('canvas');
      const w=output.width=canvas.width,h=output.height=canvas.height;
      if(!w||!h)throw new Error('Preview is empty');
@@ -883,7 +931,7 @@ function adjustSelected(field,amount){
 const desktopShortcuts=[
  ['拖曳空白處','旋轉視角'],['右鍵、Shift 或空白鍵＋拖曳','平移視角'],['滾輪／觸控板雙指捏合','縮放（以游標為中心）'],
  ['觸控板左右滑','水平轉動'],['點素材','選取並出現把手'],['雙擊空白處','回到預設視角'],
- ['W A S D／方向鍵','移動素材（Shift 加大）'],['Q／E','左右轉動視角（Shift 加大）'],['R／F 或 PageUp／PageDown','升高／降低素材'],
+ ['W A S D／方向鍵','移動素材（Shift 加大）'],['Q／E','左右轉動視角（Shift 加大）'],['R／F 或 PageUp／PageDown','升高／降低素材'],['G','放到正下方的檯面'],
  ['Z／X','轉動素材朝向（Shift 微調）'],['點選後 Delete／Backspace','刪除素材'],['數值欄','直接輸入數字'],['Enter／Esc','輸入完離開數值欄'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
  ['Esc','取消選取'],['1–4','斜視／正面／側面／俯視'],['+ ／ −','放大／縮小'],['0','重置視角']
 ];
@@ -970,6 +1018,10 @@ if(document.body.classList.contains('paper-studio')){
  duplicate.title='複製此素材（Ctrl／⌘＋D）';duplicate.onclick=duplicateSelected;
  el('remove').before(duplicate);
  el('remove').title='移除此素材（Delete）';
+ const seat=document.createElement('button');
+ seat.type='button';seat.id='seat';seat.textContent='放到檯面';
+ seat.title='讓素材落在正下方的紙藝表面（G）';seat.onclick=dropToSurface;
+ el('remove').before(seat);
  // Drop official materials or image files onto the preview.
  const dropped=event=>event.dataTransfer&&[...event.dataTransfer.types].some(type=>type==='application/x-paper-card'||type==='Files');
  wrap.addEventListener('dragover',event=>{
@@ -1015,6 +1067,7 @@ document.addEventListener('keydown',e=>{
  }
  else if((key==='PageUp'||key==='PageDown'||lower==='r'||lower==='f')&&item)
    adjustSelected('y',(key==='PageUp'||lower==='r'?1:-1)*(e.shiftKey?.02:.005));
+ else if(lower==='g'&&item)dropToSurface();
  else if((lower==='z'||lower==='x')&&item)adjustSelected('turn',(lower==='x'?1:-1)*(e.shiftKey?1:15));
  else if((key==='['||key===']')&&activeItems.length){
    const count=activeItems.length,index=el('pick').selectedIndex;
