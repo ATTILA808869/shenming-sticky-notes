@@ -43,6 +43,7 @@ body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var
 .paper-studio #edit label.roll-control{grid-template-columns:3rem minmax(0,1fr) 2.5rem}
 .paper-studio #edit input,.paper-studio #edit select{box-sizing:border-box;width:100%;min-width:0}
 .paper-studio .adjust-row{display:contents}
+.paper-studio #edit [hidden]{display:none!important}
 .paper-studio .phone-step,.paper-studio #empty-edit{display:none}
 .paper-studio #save{background:var(--brand-green);color:white;border-color:var(--brand-green)}
 .paper-studio #stage #export-actions{margin-top:7px}
@@ -163,7 +164,9 @@ body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var
   .paper-studio #edit .num-field input::-webkit-inner-spin-button,.paper-studio #edit .num-field input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   .paper-studio #edit .num-field input:hover{border-color:#cdb08a}
   .paper-studio #edit .num-field span{width:1.1rem;font-size:12px;color:var(--brand-muted)}
-  .paper-studio #duplicate,.paper-studio #remove{min-height:34px;margin:8px 6px 0 0;padding:0 12px;font-size:13px;border-radius:9px}
+  .paper-studio #duplicate{align-items:center;vertical-align:middle}
+  .paper-studio #seat,.paper-studio #upright,.paper-studio #remove{vertical-align:middle}
+  .paper-studio #duplicate,.paper-studio #seat,.paper-studio #upright,.paper-studio #remove{min-height:34px;margin:8px 6px 0 0;padding:0 12px;font-size:13px;border-radius:9px}
   .paper-studio #remove{color:#99241e}
 
   /* Key guide in the bottom-left corner of the preview. */
@@ -249,7 +252,7 @@ body.paper-studio{display:block;max-width:none;margin:0;padding:0;background:var
   .paper-studio #edit input[type=range]{margin:0;height:44px}
   .paper-studio #edit output{display:block;font-size:12px;color:var(--brand-muted);text-align:right;font-variant-numeric:tabular-nums}
   .paper-studio #edit button.phone-step{display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;font-size:22px}
-  .paper-studio #edit:disabled :is(label,.adjust-row,#remove){display:none}
+  .paper-studio #edit:disabled :is(label,.adjust-row,#seat,#upright,#remove){display:none}
   .paper-studio #edit:disabled #empty-edit{display:block;margin:6px 0;color:var(--brand-muted)}
   .paper-studio #export-panel{align-self:start;padding:8px;border:1px solid var(--brand-line);border-radius:8px;background:var(--brand-surface)}
   .paper-studio #stage #export-actions{margin:0}

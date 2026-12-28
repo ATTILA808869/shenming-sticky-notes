@@ -1,0 +1,62 @@
+[
+  {
+    "id": "mini-treasure-chest",
+    "name": "迷你寶箱",
+    "widthCm": 7.4
+  },
+  {
+    "id": "paper-flower-peony-rose",
+    "name": "粉金牡丹玫瑰",
+    "widthCm": 15
+  },
+  {
+    "id": "paper-flower-green-rose",
+    "name": "綠色蓮紋玫瑰",
+    "widthCm": 10.5
+  },
+  {
+    "id": "paper-flower-magenta",
+    "name": "桃紅紫心花",
+    "widthCm": 10
+  },
+  {
+    "id": "paper-flower-black-lily",
+    "name": "黑金蓮花百合",
+    "widthCm": 9
+  },
+  {
+    "id": "paper-flower-banknote",
+    "name": "紙鈔花",
+    "widthCm": 17
+  },
+  {
+    "id": "paper-flower-purple-curl",
+    "name": "紫色捲瓣花",
+    "widthCm": 12.5
+  },
+  {
+    "id": "paper-flower-five-petal",
+    "name": "桃紅壽字花",
+    "widthCm": 9.5
+  },
+  {
+    "id": "paper-flower-treasure-lotus",
+    "name": "元寶蓮座",
+    "widthCm": 11
+  },
+  {
+    "id": "paper-flower-green-lily",
+    "name": "翠綠捲瓣百合",
+    "widthCm": 10.5
+  },
+  {
+    "id": "paper-flower-pink-rose",
+    "name": "粉紅蓮紋玫瑰",
+    "widthCm": 15.5
+  },
+  {
+    "id": "paper-flower-yellow-rose",
+    "name": "金黃蓮紋玫瑰",
+    "widthCm": 14
+  }
+]
