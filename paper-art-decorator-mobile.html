@@ -21,7 +21,7 @@
 <p id="card-status" role="status">載入中…</p></fieldset>
 <p id="catalog-status" role="status" hidden></p></aside>
 <div id="workspace">
-<div id="stage"><div id="studio-preview"><p>拖曳空白處轉動視角，拖曳素材移動位置，用素材旁的把手調高度或轉向。雙擊空白處回到預設視角。</p><div id="canvas-wrap"><canvas aria-label="3D 裝飾預覽"></canvas><div id="view-tools"><button type="button" id="view-cycle" aria-label="切換視角">視角</button><button type="button" id="view-reset" aria-label="回到預設視角">重置</button></div><p id="gesture-hint" hidden>單指轉視角・點素材後拖曳・雙指縮放</p></div><div id="views"><button>斜視</button><button>正面</button><button>側面</button><button>俯視</button><button>放大</button><button>縮小</button></div>
+<div id="stage"><div id="studio-preview"><p>拖曳空白處轉動視角，拖曳素材移動位置，用素材旁的把手調高度或轉向；3D 配件的球形把手可以自由轉到任何角度。雙擊空白處回到預設視角。</p><div id="canvas-wrap"><canvas aria-label="3D 裝飾預覽"></canvas><div id="view-tools"><button type="button" id="view-cycle" aria-label="切換視角">視角</button><button type="button" id="view-reset" aria-label="回到預設視角">重置</button></div><p id="gesture-hint" hidden>單指轉視角・點素材後拖曳・雙指縮放</p></div><div id="views"><button>斜視</button><button>正面</button><button>側面</button><button>俯視</button><button>放大</button><button>縮小</button></div>
 <nav id="mobile-panels" aria-label="試搭工具" hidden>
   <button type="button" data-panel="base" aria-controls="base-panel" aria-pressed="false">胚體</button>
   <button type="button" data-panel="catalog" aria-label="官方素材" aria-controls="official-cards" aria-pressed="true">素材</button>
@@ -36,5 +36,6 @@
 <label>高度 <input id="y" type="range" min="0" max=".66" step=".002"></label>
 <label>前後 <input id="z" type="range" min="-.19" max=".19" step=".002"></label>
 <label>朝向 <input id="turn" type="range" min="-180" max="180" step="1"></label>
+<label class="tilt-control">仰角 <input id="tilt" type="range" min="-90" max="90" step="1" value="0"></label>
 <label class="roll-control">旋轉 <input id="roll" type="range" aria-label="旋轉" min="-180" max="180" step="1" value="0"> <output id="roll-angle" for="roll" aria-hidden="true">0°</output></label>
 <button id="remove">移除此素材</button></fieldset><button id="save">下載搭配示意圖</button></div><script src="/paper-art-assets/models.js"></script><script src="/paper-art-assets/studio.js"></script></html>

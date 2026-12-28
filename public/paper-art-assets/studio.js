@@ -50,7 +50,7 @@ const baseScales=models.map((model,index)=>{
  return scale;
 });
 const makeTriangles=data=>data.flatMap(([rgb,v])=>Array.from({length:v.length/3},(_,i)=>[rgb,v.slice(i*3,i*3+3)]));
-const itemHeight=item=>item.width*(item.mesh?item.mesh.height:item.image.height/item.image.width);
+const itemHeight=item=>item.width*(item.mesh?item.mesh.extentAt(item).height:item.image.height/item.image.width);
 let base=0,tris=makeTriangles(models[0]);
 let a=.42,b=.43,zoom=1,drag,hitLayers=[],meshCache,frame,fieldsDirty=false;
 let meshScene,meshSceneRequest;
@@ -59,6 +59,12 @@ const view={w:1,h:1};
 const pointers=new Map();
 let gesture,panX=0,panY=0,handles=[],selectionBox,inertia,lastTap;
 const HANDLE_RADIUS=15,HANDLE_HIT=26;
+// Set the angles of a decoration. One that was placed on the paper stays on it; one that
+// was lifted by hand keeps its middle in place, so it turns on the spot.
+function orient(item,angles,before={...item}){
+ Object.assign(item,angles);
+ if(item.mesh&&!item.seated)item.y=bounded('y',before.y+item.width*(item.mesh.extentAt(before).below-item.mesh.extentAt(item).below));
+}
 const hasMesh=()=>activeItems.some(item=>item.mesh);
 const viewSize=(w,h)=>Math.min(w,h)*1.3*zoom;
 const viewTarget=()=> (base===0?.215:.215)*baseScales[base];
@@ -188,16 +194,20 @@ function boxOf(points){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  return {l:Math.min(...xs),t:Math.min(...ys),r:Math.max(...xs),b:Math.max(...ys)};
 }
-// Handles around the selected decoration: height (above), facing (right), remove (top-left).
+// Handles around the selected decoration: height (above), facing (right; a ball that turns
+// freely for 3D accessories), remove (top-left).
 function drawHandles(show,w,h){
  handles=[];
  if(!show||!selectionBox||!selected())return;
- const {l,t,r,b}=selectionBox,clampX=x=>Math.max(HANDLE_RADIUS+2,Math.min(w-HANDLE_RADIUS-2,x));
- const clampY=y=>Math.max(HANDLE_RADIUS+2,Math.min(h-HANDLE_RADIUS-2,y));
- const roomAbove=t-24>=HANDLE_RADIUS+2;
+ // On computers the toolbar and the adjust panel float over the preview: stay clear of them.
+ const panel=isDesktopStudio()?el('edit').getBoundingClientRect():undefined,wrap=panel&&canvas.getBoundingClientRect();
+ const top=panel?62:0,panelLeft=panel?.width?panel.left-wrap.left:w,panelBottom=panel?.width?panel.bottom-wrap.top:0;
+ const {l,t,r,b}=selectionBox,clampX=(x,y=h)=>Math.max(HANDLE_RADIUS+2,Math.min((y<panelBottom+HANDLE_RADIUS?panelLeft-4:w)-HANDLE_RADIUS-2,x));
+ const clampY=y=>Math.max(top+HANDLE_RADIUS+2,Math.min(h-HANDLE_RADIUS-2,y));
+ const roomAbove=t-24>=top+HANDLE_RADIUS+2,sideY=clampY((t+b)/2);
  handles=[
    {kind:'height',x:clampX((l+r)/2),y:clampY(roomAbove?t-24:b+24)},
-   {kind:'rotate',x:clampX(r+24),y:clampY((t+b)/2)},
+   {kind:selected().mesh?'ball':'rotate',x:clampX(r+24,sideY),y:sideY},
    {kind:'delete',x:clampX(l-20),y:clampY(roomAbove?t-20:b+20)}
  ];
  ctx.save();
@@ -205,12 +215,16 @@ function drawHandles(show,w,h){
    ctx.beginPath();ctx.arc(x,y,HANDLE_RADIUS,0,Math.PI*2);
    ctx.fillStyle=kind==='delete'?'#fff4f1':'#fffdf8';ctx.fill();
    ctx.lineWidth=1.5;ctx.strokeStyle=kind==='delete'?'#b8483a':'#2f6f5e';ctx.stroke();
-   ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';
+   ctx.lineWidth=kind==='ball'?1.5:2;ctx.lineCap='round';ctx.lineJoin='round';
    ctx.beginPath();
    if(kind==='height'){
      ctx.moveTo(x,y-8);ctx.lineTo(x,y+8);
      ctx.moveTo(x-4,y-4);ctx.lineTo(x,y-8);ctx.lineTo(x+4,y-4);
      ctx.moveTo(x-4,y+4);ctx.lineTo(x,y+8);ctx.lineTo(x+4,y+4);
+   }else if(kind==='ball'){
+     ctx.ellipse(x,y,8,3.2,0,0,Math.PI*2);
+     ctx.moveTo(x+3.2,y);ctx.ellipse(x,y,3.2,8,0,0,Math.PI*2);
+     ctx.moveTo(x+8,y);ctx.arc(x,y,8,0,Math.PI*2);
    }else if(kind==='rotate'){
      ctx.arc(x,y,7,-Math.PI*.15,Math.PI*1.35);
      const ex=x+7*Math.cos(-Math.PI*.15),ey=y+7*Math.sin(-Math.PI*.15);
@@ -304,7 +318,7 @@ canvas.onpointerdown=e=>{
  if(pointers.size===2){
    // Two fingers: pinch to zoom, move to pan; twist turns the selected decoration.
    const item=selected();
-   gesture={...twoFingers(),item,origin:item?.turn??0,twist:0,remembered:false};
+   gesture={...twoFingers(),item,origin:item&&{...item},twist:0,remembered:false};
    drag=undefined;return;
  }
  if(frame!==undefined)draw();
@@ -323,7 +337,7 @@ canvas.onpointerdown=e=>{
  const rect=canvas.getBoundingClientRect(), units=(1-.62*depth)/viewSize(view.w,view.h);
  const pivot=selectionBox?[(selectionBox.l+selectionBox.r)/2,(selectionBox.t+selectionBox.b)/2]:[lx,ly];
  drag={id:e.pointerId,mode,item,hit,touch,point:coords(e),start:coords(e),
-   origin:item&&{x:item.x,y:item.y,z:item.z,turn:item.turn},startAngle:Math.atan2(ly-pivot[1],lx-pivot[0]),pivot,
+   origin:item&&{...item},startAngle:Math.atan2(ly-pivot[1],lx-pivot[0]),pivot,
    ca,sa,cb,sb,units,rect,moved:false,velocity:[0,0],time:e.timeStamp};
  canvas.style.cursor='grabbing';
 };
@@ -338,7 +352,10 @@ canvas.onpointermove=e=>{
    if(gesture.item&&activeItems.includes(gesture.item)){
      gesture.twist+=wrapAngle((next.angle-gesture.angle)*180/Math.PI);
      // Ignore the small twist that comes with an ordinary pinch.
-     if(Math.abs(gesture.twist)>6){if(!gesture.remembered){gesture.remembered=true;remember()}gesture.item.turn=Math.round(wrapAngle(gesture.origin+gesture.twist));fieldsDirty=true}
+     if(Math.abs(gesture.twist)>6){if(!gesture.remembered){gesture.remembered=true;remember()}
+       if(gesture.item.mesh)orient(gesture.item,meshScene.rotated(gesture.origin,0,0,gesture.twist*Math.PI/180),gesture.origin);
+       else gesture.item.turn=Math.round(wrapAngle(gesture.origin.turn+gesture.twist));
+       fieldsDirty=true}
    }
    Object.assign(gesture,{distance:next.distance,angle:next.angle,mid:next.mid});
    schedule();return;
@@ -346,7 +363,7 @@ canvas.onpointermove=e=>{
  if(!drag||drag.id!==e.pointerId)return;
  const dx=e.clientX-drag.start[0],dy=e.clientY-drag.start[1];
  if(!drag.moved&&Math.hypot(dx,dy)<(drag.touch?6:3))return;
- if(!drag.moved&&drag.item&&['move','height','rotate'].includes(drag.mode))remember();
+ if(!drag.moved&&drag.item&&['move','height','rotate','ball'].includes(drag.mode))remember();
  drag.moved=true;
  const {mode,item,origin,ca,sa,cb,sb,units,rect}=drag;
  if(mode==='pan'){
@@ -361,7 +378,11 @@ canvas.onpointermove=e=>{
    fieldsDirty=true;
  }else if(item&&mode==='height'){
    const v=-dy*view.h/rect.height*units;
-   item.y=bounded('y',origin.y+v/Math.max(.35,cb));
+   item.y=bounded('y',origin.y+v/Math.max(.35,cb));item.seated=false;
+   fieldsDirty=true;
+ }else if(item&&mode==='ball'){
+   // Roll the accessory like a ball under the finger: sideways turns it, up and down tilts it.
+   orient(item,meshScene.rotated(origin,dx*.012,dy*.012),origin);
    fieldsDirty=true;
  }else if(item&&mode==='rotate'){
    const [lx,ly]=localPoint(coords(e));
@@ -405,7 +426,7 @@ canvas.addEventListener('wheel',e=>{
  zoomAt(Math.exp(-Math.max(-120,Math.min(120,dy))*(e.ctrlKey?.01:.0015)),coords(e));
 },{passive:false});
 // Mouse hover: show what a press will do before it happens.
-const hoverCursors={height:['ns-resize','上下拖曳調整高度'],rotate:['grab','拖曳轉動朝向'],delete:['pointer','移除此素材'],
+const hoverCursors={height:['ns-resize','上下拖曳調整高度'],rotate:['grab','拖曳轉動朝向'],ball:['grab','往任何方向拖曳，自由轉動角度'],delete:['pointer','移除此素材'],
  item:['move','拖曳移動素材'],empty:['grab','']};
 let hoverEvent,hoverTimer;
 function updateHover(){
@@ -447,7 +468,7 @@ else if(finePointer.matches&&document.body.classList.contains('paper-studio')&&!
  hint.hidden=false;setTimeout(hideHint,9000);
 }
 
-const el=id=>document.getElementById(id), placements=new Map([['0',[]],['1',[]]]), fields=['x','y','z','turn','roll'];
+const el=id=>document.getElementById(id), placements=new Map([['0',[]],['1',[]]]), fields=['x','y','z','turn','tilt','roll'],angleFields=['turn','tilt','roll'];
 const bounded=(field,value)=>Math.max(Number(el(field).min),Math.min(Number(el(field).max),value));
 let activeItems=placements.get('0');
 const products=new Map([['0',0],['1',1]]);
@@ -469,7 +490,7 @@ if(document.body.classList.contains('paper-studio')){
      button.type='button';button.className='phone-step';button.textContent=direction<0?'\u2212':'+';
      button.setAttribute('aria-label',direction<0?'減少'+name:'增加'+name);
      button.onclick=()=>{
-       const amount=k==='turn'||k==='roll'?1:.002;
+       const amount=angleFields.includes(k)?1:.002;
        input.value=bounded(k,Math.round((Number(input.value)+direction*amount)*1000)/1000);
        input.dispatchEvent(new Event('input',{bubbles:true}));
      };
@@ -477,7 +498,7 @@ if(document.body.classList.contains('paper-studio')){
      return button;
    });
    // Computers: type an exact number beside each slider (cm for position, degrees for angles).
-   const angle=k==='turn'||k==='roll',factor=angle?1:100;
+   const angle=angleFields.includes(k),factor=angle?1:100;
    const field=document.createElement('span');field.className='num-field desk-only';
    const number=document.createElement('input');
    number.type='number';number.inputMode='decimal';number.step=angle?'1':'0.1';
@@ -500,7 +521,7 @@ if(document.body.classList.contains('paper-studio')){
  }
 }
 const updateRollAngle=item=>{
- const label=item?.image?item.roll+'°':'–';
+ const label=item?item.roll+'°':'–';
  el('roll-angle').value=label;
  el('roll').setAttribute('aria-valuetext',label);
 };
@@ -514,18 +535,23 @@ function updateStep(k,item){
  controls.number.disabled=disabled;
  if(document.activeElement!==controls.number)controls.showValue();
  if(k==='roll')return;
- const label=!item?'–':k==='turn'?value+'°':(value*100).toFixed(1)+' cm';
+ const label=!item?'–':angleFields.includes(k)?value+'°':(value*100).toFixed(1)+' cm';
  controls.value.value=label;
  input.setAttribute('aria-valuetext',label);
 }
 function updateFields(){
  const item=selected();
  fields.forEach(k=>{
-   el(k).disabled=!item||(k==='roll'&&!item.image);
+   el(k).disabled=!item||(k==='tilt'&&!item.mesh);
    if(item)el(k).value=item[k]??0;
    updateStep(k,item);
  });
  el('remove').disabled=!item;
+ // Pictures are flat cards: only 3D accessories tilt.
+ for(const id of ['tilt','upright']){
+   const control=el(id);
+   if(control)(control.closest('.adjust-row')??control.closest('label')??control).hidden=!item?.mesh;
+ }
  updateRollAngle(item);
 }
 function sync(index=0){
@@ -556,7 +582,9 @@ fields.forEach(k=>el(k).oninput=()=>{
  const item=selected();
  if(!item||el(k).disabled){updateFields();return}
  remember('field:'+k);
- item[k]=Number(el(k).value);
+ if(angleFields.includes(k))orient(item,{[k]:Number(el(k).value)});
+ else item[k]=Number(el(k).value);
+ if(k==='y')item.seated=false;
  updateStep(k,item);
  if(k==='roll')updateRollAngle(item);
  schedule();
@@ -623,13 +651,13 @@ async function placeAccessory(entry,model,items){
    &&spot.y<item.y+itemHeight(item)&&item.y<spot.y+width*mesh.height;
  const spot=spots.find(spot=>!items.some(item=>item.mesh&&overlaps(spot,item)))??spots.at(-1);
  if(items===activeItems)remember();
- items.push({name:entry.name,mesh,...spot,width,turn:0});
+ items.push({name:entry.name,mesh,...spot,width,turn:0,tilt:0,roll:0,seated:true});
  if(items===activeItems&&a===.42&&b===.43)[a,b]=oblique();
 }
 // Width and depth of the area a decoration stands on, along the axes of the base.
 function footprint(item){
- const theta=item.turn*Math.PI/180,c=Math.abs(Math.cos(theta)),s=Math.abs(Math.sin(theta));
- const depth=item.mesh?item.width*item.mesh.depth:.004;
+ if(item.mesh){const {width,depth}=item.mesh.extentAt(item);return [item.width*width,item.width*depth]}
+ const theta=item.turn*Math.PI/180,c=Math.abs(Math.cos(theta)),s=Math.abs(Math.sin(theta)),depth=.004;
  return [item.width*c+depth*s,item.width*s+depth*c];
 }
 // Lower (or lift, when slightly sunk in) the selection onto the paper right below it.
@@ -638,7 +666,7 @@ function dropToSurface(){
  if(!item||!meshScene)return;
  const from=item.y+Math.max(.01,Math.min(.03,itemHeight(item)/2));
  remember('drop');
- item.y=bounded('y',meshScene.surface(models[base],item.x,item.z,from,...footprint(item)));
+ item.y=bounded('y',meshScene.surface(models[base],item.x,item.z,from,...footprint(item)));item.seated=true;
  fieldsDirty=true;schedule();
 }
 
@@ -678,7 +706,7 @@ function showOfficialCards(cards,canPlace,options){
        if(card.kind==='accessory')await placeAccessory(card,model,items);
        else await placePicture(card.image,card.name,model,items,card.widthCm);
          if(items===activeItems)activateAdded('catalog');
-         if(button.isConnected)cardStatus.textContent='已加入「'+card.name+'」。';
+         if(button.isConnected)cardStatus.textContent='已加入「'+card.name+'」。'+(card.kind==='accessory'?'拖曳旁邊的球形把手，可以自由轉動角度。':'');
        }catch{
          if(button.isConnected)cardStatus.textContent=card.kind==='accessory'&&sceneFailed?'這個裝置無法顯示 3D 配件，請換一個瀏覽器再試。':'無法讀取「'+card.name+'」，請再試一次。';
        }finally{
@@ -925,14 +953,15 @@ function adjustSelected(field,amount){
  const item=selected();
  if(!item)return;
  remember('key:'+field);
- item[field]=field==='y'?bounded('y',item.y+amount):Math.round(wrapAngle(item[field]+amount));
+ if(field==='y'){item.y=bounded('y',item.y+amount);item.seated=false}
+ else orient(item,{[field]:Math.round(field==='tilt'?bounded('tilt',item.tilt+amount):wrapAngle(item[field]+amount))});
  fieldsDirty=true;schedule();
 }
 const desktopShortcuts=[
  ['拖曳空白處','旋轉視角'],['右鍵、Shift 或空白鍵＋拖曳','平移視角'],['滾輪／觸控板雙指捏合','縮放（以游標為中心）'],
  ['觸控板左右滑','水平轉動'],['點素材','選取並出現把手'],['雙擊空白處','回到預設視角'],
  ['W A S D／方向鍵','移動素材（Shift 加大）'],['Q／E','左右轉動視角（Shift 加大）'],['R／F 或 PageUp／PageDown','升高／降低素材'],['G','放到正下方的檯面'],
- ['Z／X','轉動素材朝向（Shift 微調）'],['點選後 Delete／Backspace','刪除素材'],['數值欄','直接輸入數字'],['Enter／Esc','輸入完離開數值欄'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
+ ['Z／X','轉動素材朝向（Shift 微調）'],['C／V','3D 配件仰角（Shift 微調）'],['B／N','左右旋轉素材（Shift 微調）'],['點選後 Delete／Backspace','刪除素材'],['數值欄','直接輸入數字'],['Enter／Esc','輸入完離開數值欄'],['Ctrl／⌘＋D','複製素材'],['Ctrl／⌘＋Z','復原（加 Shift 重做）'],['[ ／ ]','切換上一個／下一個素材'],
  ['Esc','取消選取'],['1–4','斜視／正面／側面／俯視'],['+ ／ −','放大／縮小'],['0','重置視角']
 ];
 let shortcutHelp;
@@ -983,7 +1012,7 @@ if(document.body.classList.contains('paper-studio')){
  guide.id='key-guide';guide.className='desk-only';guide.setAttribute('aria-label','按鍵使用說明');
  const guideGroups=[
    ['滑鼠',[['拖曳空白處','轉視角'],['右鍵拖曳','平移'],['滾輪','縮放'],['點素材','選取']]],
-   ['選取素材後',[['W A S D','移動'],['R F','升降'],['Z X','轉向'],['Delete','刪除']]],
+   ['選取素材後',[['W A S D','移動'],['R F','升降'],['Z X','轉向'],['C V B N','仰角、旋轉'],['Delete','刪除']]],
    ['隨時可用',[['Q E','轉視角'],['Ctrl／⌘ Z','復原'],['Ctrl／⌘ D','複製'],['?','全部按鍵']]]
  ];
  const guideHead=document.createElement('header');
@@ -1022,6 +1051,11 @@ if(document.body.classList.contains('paper-studio')){
  seat.type='button';seat.id='seat';seat.textContent='放到檯面';
  seat.title='讓素材落在正下方的紙藝表面（G）';seat.onclick=dropToSurface;
  el('remove').before(seat);
+ const upright=document.createElement('button');
+ upright.type='button';upright.id='upright';upright.textContent='轉正';upright.hidden=true;
+ upright.title='讓 3D 配件回到原本的角度';
+ upright.onclick=()=>{const item=selected();if(!item?.mesh)return;remember();orient(item,{turn:0,tilt:0,roll:0});updateFields();schedule()};
+ el('remove').before(upright);
  // Drop official materials or image files onto the preview.
  const dropped=event=>event.dataTransfer&&[...event.dataTransfer.types].some(type=>type==='application/x-paper-card'||type==='Files');
  wrap.addEventListener('dragover',event=>{
@@ -1069,6 +1103,8 @@ document.addEventListener('keydown',e=>{
    adjustSelected('y',(key==='PageUp'||lower==='r'?1:-1)*(e.shiftKey?.02:.005));
  else if(lower==='g'&&item)dropToSurface();
  else if((lower==='z'||lower==='x')&&item)adjustSelected('turn',(lower==='x'?1:-1)*(e.shiftKey?1:15));
+ else if((lower==='c'||lower==='v')&&item?.mesh)adjustSelected('tilt',(lower==='v'?1:-1)*(e.shiftKey?1:15));
+ else if((lower==='b'||lower==='n')&&item)adjustSelected('roll',(lower==='n'?1:-1)*(e.shiftKey?1:15));
  else if((key==='['||key===']')&&activeItems.length){
    const count=activeItems.length,index=el('pick').selectedIndex;
    sync(((index<0?(key===']'?-1:0):index)+(key===']'?1:-1)+count)%count);
