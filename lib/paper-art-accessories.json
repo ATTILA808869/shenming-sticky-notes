@@ -58,5 +58,55 @@
     "id": "paper-flower-yellow-rose",
     "name": "金黃蓮紋玫瑰",
     "widthCm": 14
+  },
+  {
+    "id": "paper-flower-purple-spike",
+    "name": "紫花穗",
+    "widthCm": 4
+  },
+  {
+    "id": "paper-flower-rainbow-spike",
+    "name": "彩虹花穗",
+    "widthCm": 7
+  },
+  {
+    "id": "paper-flower-gold-spike",
+    "name": "金色花穗",
+    "widthCm": 3.8
+  },
+  {
+    "id": "paper-flower-black-fan",
+    "name": "黑金壽字摺扇",
+    "widthCm": 13
+  },
+  {
+    "id": "paper-flower-green-fan",
+    "name": "翠綠花卉摺扇",
+    "widthCm": 13
+  },
+  {
+    "id": "paper-flower-gold-leaf",
+    "name": "金色摺葉",
+    "widthCm": 4.8
+  },
+  {
+    "id": "paper-flower-green-leaf",
+    "name": "翠綠摺葉",
+    "widthCm": 4.7
+  },
+  {
+    "id": "paper-flower-red-pagoda",
+    "name": "紅金寶塔花苞",
+    "widthCm": 9.6
+  },
+  {
+    "id": "paper-flower-gold-pagoda",
+    "name": "金箔寶塔花苞",
+    "widthCm": 9.8
+  },
+  {
+    "id": "paper-flower-peony-cone",
+    "name": "紅牡丹錐形花",
+    "widthCm": 10
   }
 ]
